@@ -154,13 +154,13 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
               : 'text-rose-400 bg-rose-500/10 border-rose-500/20'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-start gap-1.5 min-w-0">
             {lastResult.success ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             ) : (
-              <XCircle className="w-3.5 h-3.5 shrink-0" />
+              <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             )}
-            <span className="truncate">{lastResult.error ?? 'Success'}</span>
+            <span className="break-words">{lastResult.error ?? 'Success'}</span>
           </div>
           <button
             type="button"
