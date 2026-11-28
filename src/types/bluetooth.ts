@@ -1,0 +1,42 @@
+/**
+ * Bluetooth Types
+ * Raspberry Pi Task Manager — Dashboard
+ */
+
+export interface BluetoothAdapter {
+  address: string;
+  name: string;
+  powered: boolean;
+  discoverable: boolean;
+  pairable: boolean;
+}
+
+export interface BluetoothDevice {
+  mac: string;
+  name: string;
+  connected: boolean;
+  paired: boolean;
+  trusted: boolean;
+  blocked?: boolean;
+  rssi?: number;
+  icon?: string;
+  class?: string;
+}
+
+export interface BluetoothScanResult {
+  devices: BluetoothDevice[];
+  scanDurationSec: number;
+}
+
+export interface BluetoothActionResult {
+  success: boolean;
+  mac: string;
+  error?: string;
+}
+
+export type BluetoothAction =
+  | 'connect'
+  | 'disconnect'
+  | 'pair'
+  | 'unpair'
+  | 'trust';

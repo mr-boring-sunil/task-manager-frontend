@@ -6,6 +6,7 @@ import {
   Activity,
   HardDrive,
   Network,
+  Bluetooth,
   Settings,
   X,
   Server,
@@ -35,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     { to: '/performance', label: 'Performance', icon: Activity },
     { to: '/storage', label: 'Storage', icon: HardDrive },
     { to: '/network', label: 'Network', icon: Network },
+    { to: '/bluetooth', label: 'Bluetooth', icon: Bluetooth },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 

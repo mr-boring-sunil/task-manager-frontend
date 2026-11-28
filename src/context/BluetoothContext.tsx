@@ -1,0 +1,197 @@
+/**
+ * Bluetooth Context & Hook
+ * Global state management for Bluetooth adapter and device list.
+ * Raspberry Pi Task Manager — Dashboard
+ */
+
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef,
+} from 'react';
+import {
+  BluetoothAdapter,
+  BluetoothDevice,
+  BluetoothActionResult,
+} from '../types/bluetooth';
+import { bluetoothService } from '../services/bluetoothService';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
+
+interface ActionState {
+  mac: string;
+  action: string;
+  loading: boolean;
+}
+
+interface BluetoothContextType {
+  adapter: BluetoothAdapter | null;
+  devices: BluetoothDevice[];
+  pairedDevices: BluetoothDevice[];
+  scanStatus: ScanStatus;
+  scanError: string | null;
+  actionState: ActionState | null;
+  adapterLoading: boolean;
+  adapterError: string | null;
+  isScanActive: boolean;
+  fetchAdapterState: () => Promise<void>;
+  fetchDevices: () => Promise<void>;
+  fetchPairedDevices: () => Promise<void>;
+  startScan: (durationSec?: number) => Promise<void>;
+  connectDevice: (mac: string) => Promise<BluetoothActionResult>;
+  disconnectDevice: (mac: string) => Promise<BluetoothActionResult>;
+  pairDevice: (mac: string) => Promise<BluetoothActionResult>;
+  unpairDevice: (mac: string) => Promise<BluetoothActionResult>;
+  trustDevice: (mac: string) => Promise<BluetoothActionResult>;
+}
+
+// ─── Context ──────────────────────────────────────────────────────────────────
+
+const BluetoothContext = createContext<BluetoothContextType | undefined>(undefined);
+
+// ─── Provider ─────────────────────────────────────────────────────────────────
+
+export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [adapter, setAdapter] = useState<BluetoothAdapter | null>(null);
+  const [devices, setDevices] = useState<BluetoothDevice[]>([]);
+  const [pairedDevices, setPairedDevices] = useState<BluetoothDevice[]>([]);
+  const [scanStatus, setScanStatus] = useState<ScanStatus>('idle');
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [actionState, setActionState] = useState<ActionState | null>(null);
+  const [adapterLoading, setAdapterLoading] = useState(false);
+  const [adapterError, setAdapterError] = useState<string | null>(null);
+  const scanActiveRef = useRef(false);
+
+  const fetchAdapterState = useCallback(async () => {
+    setAdapterLoading(true);
+    setAdapterError(null);
+    try {
+      const state = await bluetoothService.getStatus();
+      setAdapter(state);
+    } catch (err: any) {
+      setAdapterError(err.message || 'Failed to query Bluetooth adapter state');
+    } finally {
+      setAdapterLoading(false);
+    }
+  }, []);
+
+  const fetchDevices = useCallback(async () => {
+    try {
+      const list = await bluetoothService.listDevices();
+      setDevices(list);
+    } catch (_) {}
+  }, []);
+
+  const fetchPairedDevices = useCallback(async () => {
+    try {
+      const list = await bluetoothService.listPairedDevices();
+      setPairedDevices(list);
+    } catch (_) {}
+  }, []);
+
+  const startScan = useCallback(async (durationSec = 10) => {
+    if (scanActiveRef.current) return;
+    scanActiveRef.current = true;
+    setScanStatus('scanning');
+    setScanError(null);
+
+    try {
+      const result = await bluetoothService.scanDevices(durationSec);
+      // Merge scan results with existing device list (deduplicate by MAC)
+      setDevices((prev) => {
+        const map = new Map(prev.map((d) => [d.mac, d]));
+        result.devices.forEach((d) => map.set(d.mac, d));
+        return Array.from(map.values());
+      });
+      setScanStatus('done');
+    } catch (err: any) {
+      setScanError(err.message || 'Bluetooth scan failed');
+      setScanStatus('error');
+    } finally {
+      scanActiveRef.current = false;
+    }
+  }, []);
+
+  const withActionState = async (
+    mac: string,
+    action: string,
+    fn: () => Promise<BluetoothActionResult>
+  ): Promise<BluetoothActionResult> => {
+    setActionState({ mac, action, loading: true });
+    try {
+      const result = await fn();
+      // Refresh device list after any mutation
+      await fetchDevices();
+      await fetchPairedDevices();
+      return result;
+    } finally {
+      setActionState(null);
+    }
+  };
+
+  const connectDevice = useCallback(
+    (mac: string) => withActionState(mac, 'connect', () => bluetoothService.connectDevice(mac)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const disconnectDevice = useCallback(
+    (mac: string) => withActionState(mac, 'disconnect', () => bluetoothService.disconnectDevice(mac)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const pairDevice = useCallback(
+    (mac: string) => withActionState(mac, 'pair', () => bluetoothService.pairDevice(mac)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const unpairDevice = useCallback(
+    (mac: string) => withActionState(mac, 'unpair', () => bluetoothService.unpairDevice(mac)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const trustDevice = useCallback(
+    (mac: string) => withActionState(mac, 'trust', () => bluetoothService.trustDevice(mac)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  return (
+    <BluetoothContext.Provider
+      value={{
+        adapter,
+        devices,
+        pairedDevices,
+        scanStatus,
+        scanError,
+        actionState,
+        adapterLoading,
+        adapterError,
+        isScanActive: scanActiveRef.current,
+        fetchAdapterState,
+        fetchDevices,
+        fetchPairedDevices,
+        startScan,
+        connectDevice,
+        disconnectDevice,
+        pairDevice,
+        unpairDevice,
+        trustDevice,
+      }}
+    >
+      {children}
+    </BluetoothContext.Provider>
+  );
+};
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+
+export const useBluetooth = (): BluetoothContextType => {
+  const ctx = useContext(BluetoothContext);
+  if (!ctx) {
+    throw new Error('useBluetooth must be used within BluetoothProvider');
+  }
+  return ctx;
+};

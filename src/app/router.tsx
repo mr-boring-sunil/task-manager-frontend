@@ -5,6 +5,7 @@ import { ProcessesPage } from '../pages/ProcessesPage';
 import { PerformancePage } from '../pages/PerformancePage';
 import { StoragePage } from '../pages/StoragePage';
 import { NetworkPage } from '../pages/NetworkPage';
+import { BluetoothPage } from '../pages/BluetoothPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { DeviceDiscoveryPage } from '../pages/DeviceDiscoveryPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -46,6 +47,10 @@ export const router = createBrowserRouter([
       {
         path: 'network',
         element: <NetworkPage />,
+      },
+      {
+        path: 'bluetooth',
+        element: <BluetoothPage />,
       },
       {
         path: 'settings',
