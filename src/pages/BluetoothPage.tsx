@@ -118,11 +118,12 @@ export const BluetoothPage: React.FC = () => {
 
   const adapterOff = adapter && !adapter.powered;
 
-  // Merge paired status into known device list
-  const pairedMacs = new Set(pairedDevices.map((d) => d.mac));
-  const allDevices = devices.map((d) =>
-    pairedMacs.has(d.mac) ? { ...d, paired: true } : d
-  );
+  // Merge paired status and freshest enrichment into known device list
+  const pairedMap = new Map(pairedDevices.map((d) => [d.mac, d]));
+  const allDevices = devices.map((d) => {
+    const p = pairedMap.get(d.mac);
+    return p ? { ...d, ...p, paired: true } : d;
+  });
   pairedDevices.forEach((pd) => {
     if (!allDevices.find((d) => d.mac === pd.mac)) {
       allDevices.push(pd);

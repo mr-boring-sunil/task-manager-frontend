@@ -71,7 +71,9 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
     setLastResult(null);
     const res = await fn();
     setLastResult(res);
-    setTimeout(() => setLastResult(null), 3000);
+    if (res.success) {
+      setTimeout(() => setLastResult(null), 4000);
+    }
   };
 
   // Icon based on device state

@@ -138,7 +138,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActionState({ mac, action, loading: true });
     try {
       const result = await fn();
-      await Promise.all([fetchDevices(), fetchPairedDevices()]);
+      await Promise.all([fetchAdapterState(), fetchDevices(), fetchPairedDevices()]);
       return result;
     } finally {
       setActionState(null);
@@ -192,7 +192,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         actionState,
         adapterLoading,
         adapterError,
-        isScanActive: scanActiveRef.current,
+        isScanActive: scanStatus === 'scanning',
         fetchAdapterState,
         fetchDevices,
         fetchPairedDevices,
