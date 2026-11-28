@@ -1,6 +1,6 @@
 /**
  * Bluetooth Context & Hook
- * Global state management for Bluetooth adapter and device list.
+ * Global state management for Bluetooth adapter, device list, pairing, and file transfers.
  * Raspberry Pi Task Manager — Dashboard
  */
 
@@ -15,10 +15,10 @@ import {
   BluetoothAdapter,
   BluetoothDevice,
   BluetoothActionResult,
+  BluetoothFileTransferResult,
+  ReceivedBluetoothFile,
 } from '../types/bluetooth';
 import { bluetoothService } from '../services/bluetoothService';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
 
@@ -32,6 +32,7 @@ interface BluetoothContextType {
   adapter: BluetoothAdapter | null;
   devices: BluetoothDevice[];
   pairedDevices: BluetoothDevice[];
+  receivedFiles: ReceivedBluetoothFile[];
   scanStatus: ScanStatus;
   scanError: string | null;
   actionState: ActionState | null;
@@ -41,24 +42,25 @@ interface BluetoothContextType {
   fetchAdapterState: () => Promise<void>;
   fetchDevices: () => Promise<void>;
   fetchPairedDevices: () => Promise<void>;
-  startScan: (durationSec?: number) => Promise<void>;
+  fetchReceivedFiles: () => Promise<void>;
+  startScan: () => Promise<void>;
+  setDiscoverable: (enabled: boolean) => Promise<void>;
   connectDevice: (mac: string) => Promise<BluetoothActionResult>;
   disconnectDevice: (mac: string) => Promise<BluetoothActionResult>;
   pairDevice: (mac: string) => Promise<BluetoothActionResult>;
   unpairDevice: (mac: string) => Promise<BluetoothActionResult>;
   trustDevice: (mac: string) => Promise<BluetoothActionResult>;
+  sendFile: (mac: string, file: File) => Promise<BluetoothFileTransferResult>;
+  sendPiFile: (mac: string, filePath: string) => Promise<BluetoothFileTransferResult>;
 }
 
-// ─── Context ──────────────────────────────────────────────────────────────────
-
 const BluetoothContext = createContext<BluetoothContextType | undefined>(undefined);
-
-// ─── Provider ─────────────────────────────────────────────────────────────────
 
 export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [adapter, setAdapter] = useState<BluetoothAdapter | null>(null);
   const [devices, setDevices] = useState<BluetoothDevice[]>([]);
   const [pairedDevices, setPairedDevices] = useState<BluetoothDevice[]>([]);
+  const [receivedFiles, setReceivedFiles] = useState<ReceivedBluetoothFile[]>([]);
   const [scanStatus, setScanStatus] = useState<ScanStatus>('idle');
   const [scanError, setScanError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<ActionState | null>(null);
@@ -93,20 +95,27 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch (_) {}
   }, []);
 
-  const startScan = useCallback(async (durationSec = 10) => {
+  const fetchReceivedFiles = useCallback(async () => {
+    try {
+      const files = await bluetoothService.getReceivedFiles();
+      setReceivedFiles(files);
+    } catch (_) {}
+  }, []);
+
+  const startScan = useCallback(async () => {
     if (scanActiveRef.current) return;
     scanActiveRef.current = true;
     setScanStatus('scanning');
     setScanError(null);
 
     try {
-      const result = await bluetoothService.scanDevices(durationSec);
-      // Merge scan results with existing device list (deduplicate by MAC)
+      const result = await bluetoothService.scanDevices();
       setDevices((prev) => {
         const map = new Map(prev.map((d) => [d.mac, d]));
         result.devices.forEach((d) => map.set(d.mac, d));
         return Array.from(map.values());
       });
+      await fetchPairedDevices();
       setScanStatus('done');
     } catch (err: any) {
       setScanError(err.message || 'Bluetooth scan failed');
@@ -114,6 +123,11 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       scanActiveRef.current = false;
     }
+  }, [fetchPairedDevices]);
+
+  const setDiscoverable = useCallback(async (enabled: boolean) => {
+    const state = await bluetoothService.setDiscoverable(enabled);
+    setAdapter(state);
   }, []);
 
   const withActionState = async (
@@ -124,9 +138,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActionState({ mac, action, loading: true });
     try {
       const result = await fn();
-      // Refresh device list after any mutation
-      await fetchDevices();
-      await fetchPairedDevices();
+      await Promise.all([fetchDevices(), fetchPairedDevices()]);
       return result;
     } finally {
       setActionState(null);
@@ -158,12 +170,23 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const sendFile = useCallback(
+    (mac: string, file: File) => bluetoothService.sendFile(mac, file),
+    []
+  );
+
+  const sendPiFile = useCallback(
+    (mac: string, filePath: string) => bluetoothService.sendPiFile(mac, filePath),
+    []
+  );
+
   return (
     <BluetoothContext.Provider
       value={{
         adapter,
         devices,
         pairedDevices,
+        receivedFiles,
         scanStatus,
         scanError,
         actionState,
@@ -173,20 +196,22 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         fetchAdapterState,
         fetchDevices,
         fetchPairedDevices,
+        fetchReceivedFiles,
         startScan,
+        setDiscoverable,
         connectDevice,
         disconnectDevice,
         pairDevice,
         unpairDevice,
         trustDevice,
+        sendFile,
+        sendPiFile,
       }}
     >
       {children}
     </BluetoothContext.Provider>
   );
 };
-
-// ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export const useBluetooth = (): BluetoothContextType => {
   const ctx = useContext(BluetoothContext);

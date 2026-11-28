@@ -10,20 +10,16 @@ import {
   BluetoothDevice,
   BluetoothScanResult,
   BluetoothActionResult,
+  BluetoothFileTransferResult,
+  ReceivedBluetoothFile,
 } from '../types/bluetooth';
 
 export class BluetoothService {
-  /**
-   * GET /api/v1/bluetooth/status
-   */
   async getStatus(): Promise<BluetoothAdapter> {
     const res = await apiClient.get<BluetoothAdapter>('/api/v1/bluetooth/status');
     return res.data;
   }
 
-  /**
-   * GET /api/v1/bluetooth/devices
-   */
   async listDevices(): Promise<BluetoothDevice[]> {
     const res = await apiClient.get<{ devices: BluetoothDevice[]; count: number }>(
       '/api/v1/bluetooth/devices'
@@ -31,9 +27,6 @@ export class BluetoothService {
     return res.data?.devices ?? [];
   }
 
-  /**
-   * GET /api/v1/bluetooth/devices/paired
-   */
   async listPairedDevices(): Promise<BluetoothDevice[]> {
     const res = await apiClient.get<{ devices: BluetoothDevice[]; count: number }>(
       '/api/v1/bluetooth/devices/paired'
@@ -41,19 +34,11 @@ export class BluetoothService {
     return res.data?.devices ?? [];
   }
 
-  /**
-   * POST /api/v1/bluetooth/scan
-   */
-  async scanDevices(duration = 10): Promise<BluetoothScanResult> {
-    const res = await apiClient.post<BluetoothScanResult>('/api/v1/bluetooth/scan', {
-      duration,
-    });
+  async scanDevices(): Promise<BluetoothScanResult> {
+    const res = await apiClient.post<BluetoothScanResult>('/api/v1/bluetooth/scan', {});
     return res.data;
   }
 
-  /**
-   * GET /api/v1/bluetooth/devices/:mac
-   */
   async getDeviceInfo(mac: string): Promise<BluetoothDevice> {
     const res = await apiClient.get<BluetoothDevice>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}`
@@ -61,9 +46,6 @@ export class BluetoothService {
     return res.data;
   }
 
-  /**
-   * POST /api/v1/bluetooth/devices/:mac/connect
-   */
   async connectDevice(mac: string): Promise<BluetoothActionResult> {
     const res = await apiClient.post<BluetoothActionResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/connect`
@@ -71,9 +53,6 @@ export class BluetoothService {
     return res.data;
   }
 
-  /**
-   * POST /api/v1/bluetooth/devices/:mac/disconnect
-   */
   async disconnectDevice(mac: string): Promise<BluetoothActionResult> {
     const res = await apiClient.post<BluetoothActionResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/disconnect`
@@ -81,9 +60,6 @@ export class BluetoothService {
     return res.data;
   }
 
-  /**
-   * POST /api/v1/bluetooth/devices/:mac/pair
-   */
   async pairDevice(mac: string): Promise<BluetoothActionResult> {
     const res = await apiClient.post<BluetoothActionResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/pair`
@@ -91,9 +67,6 @@ export class BluetoothService {
     return res.data;
   }
 
-  /**
-   * DELETE /api/v1/bluetooth/devices/:mac/pair
-   */
   async unpairDevice(mac: string): Promise<BluetoothActionResult> {
     const res = await apiClient.delete<BluetoothActionResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/pair`
@@ -101,14 +74,54 @@ export class BluetoothService {
     return res.data;
   }
 
-  /**
-   * POST /api/v1/bluetooth/devices/:mac/trust
-   */
   async trustDevice(mac: string): Promise<BluetoothActionResult> {
     const res = await apiClient.post<BluetoothActionResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/trust`
     );
     return res.data;
+  }
+
+  async setDiscoverable(discoverable: boolean): Promise<BluetoothAdapter> {
+    const res = await apiClient.post<BluetoothAdapter>('/api/v1/bluetooth/discoverable', {
+      discoverable,
+    });
+    return res.data;
+  }
+
+  async sendFile(mac: string, file: File): Promise<BluetoothFileTransferResult> {
+    const buffer = await file.arrayBuffer();
+    const res = await apiClient.request<BluetoothFileTransferResult>(
+      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/send-file`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'x-file-name': file.name,
+        },
+        body: buffer,
+      },
+      65000
+    );
+    return res.data;
+  }
+
+  async sendPiFile(mac: string, filePath: string): Promise<BluetoothFileTransferResult> {
+    const res = await apiClient.request<BluetoothFileTransferResult>(
+      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/send-file`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ filePath }),
+      },
+      65000
+    );
+    return res.data;
+  }
+
+  async getReceivedFiles(): Promise<ReceivedBluetoothFile[]> {
+    const res = await apiClient.get<{ files: ReceivedBluetoothFile[]; count: number }>(
+      '/api/v1/bluetooth/transfers/inbox'
+    );
+    return res.data?.files ?? [];
   }
 }
 

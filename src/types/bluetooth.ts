@@ -34,6 +34,21 @@ export interface BluetoothActionResult {
   error?: string;
 }
 
+export interface BluetoothFileTransferResult {
+  success: boolean;
+  mac: string;
+  fileName?: string;
+  bytesTransferred?: number;
+  error?: string;
+}
+
+export interface ReceivedBluetoothFile {
+  name: string;
+  path: string;
+  size: number;
+  modifiedAt: string;
+}
+
 export type BluetoothAction =
   | 'connect'
   | 'disconnect'

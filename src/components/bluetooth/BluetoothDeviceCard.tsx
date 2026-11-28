@@ -13,6 +13,7 @@ import {
   Unlink,
   ShieldCheck,
   Trash2,
+  Send,
   Signal,
   Loader2,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
 import { BluetoothDevice, BluetoothActionResult } from '../../types/bluetooth';
 import { useBluetooth } from '../../context/BluetoothContext';
 import { useAuth } from '../../context/AuthContext';
+import { BluetoothSendFileModal } from './BluetoothSendFileModal';
 
 interface BluetoothDeviceCardProps {
   device: BluetoothDevice;
@@ -57,6 +59,7 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
   const { hasPermission } = useAuth();
 
   const [lastResult, setLastResult] = useState<BluetoothActionResult | null>(null);
+  const [showSendModal, setShowSendModal] = useState(false);
 
   const canConnect = hasPermission('bluetooth.connect');
   const canPair = hasPermission('bluetooth.pair');
@@ -221,11 +224,30 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
           </>
         )}
 
+        {/* Send File (OBEX) — available on paired or connected devices */}
+        {canConnect && (device.paired || device.connected) && (
+          <ActionButton
+            label="Send File"
+            icon={<Send className="w-3 h-3" />}
+            loading={false}
+            disabled={!!actionState}
+            variant="indigo"
+            onClick={() => setShowSendModal(true)}
+          />
+        )}
+
         {/* No actions available */}
         {!canConnect && !canPair && (
           <span className="text-[10px] font-mono text-slate-600 italic">Read-only access</span>
         )}
       </div>
+
+      {showSendModal && (
+        <BluetoothSendFileModal
+          device={device}
+          onClose={() => setShowSendModal(false)}
+        />
+      )}
     </div>
   );
 };
