@@ -23,6 +23,7 @@ import { PageContainer } from '../components/layout/PageContainer';
 import { LoadingState } from '../components/common/LoadingState';
 import { BluetoothDeviceCard } from '../components/bluetooth/BluetoothDeviceCard';
 import { BluetoothScanProgress } from '../components/bluetooth/BluetoothScanProgress';
+import { BluetoothGuide } from '../components/bluetooth/BluetoothGuide';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes } from '../utils/formatBytes';
@@ -51,7 +52,7 @@ export const BluetoothPage: React.FC = () => {
 
   const [initLoaded, setInitLoaded] = useState(false);
   const [togglingDiscoverable, setTogglingDiscoverable] = useState(false);
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     const init = async () => {
@@ -140,24 +141,33 @@ export const BluetoothPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowGuide((v) => !v)}
-            className="px-3 py-1.5 rounded-xl text-xs font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5"
+            className={`px-3 py-1.5 rounded-xl text-xs font-mono border transition flex items-center gap-1.5 ${
+              showGuide
+                ? 'bg-indigo-600 text-white border-indigo-500'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+            }`}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-indigo-400" />
-            <span>{showGuide ? 'Hide Guide' : 'Pairing & Transfer Guide'}</span>
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>Guide</span>
           </button>
-          <button
-            onClick={handleRefreshDevices}
-            disabled={adapterLoading || scanStatus === 'scanning'}
-            className="px-3 py-1.5 rounded-xl text-xs font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${adapterLoading ? 'animate-spin text-rose-400' : ''}`}
-            />
-            <span>Refresh</span>
-          </button>
+          {!showGuide && (
+            <button
+              onClick={handleRefreshDevices}
+              disabled={adapterLoading || scanStatus === 'scanning'}
+              className="px-3 py-1.5 rounded-xl text-xs font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${adapterLoading ? 'animate-spin text-rose-400' : ''}`}
+              />
+              <span>Refresh</span>
+            </button>
+          )}
         </div>
       }
     >
+      {showGuide ? (
+        <BluetoothGuide onClose={() => setShowGuide(false)} />
+      ) : (
       <div className="space-y-6">
         {/* ── Adapter Status Card ────────────────────────────────────────── */}
         <div className="card-base p-5">
@@ -261,43 +271,6 @@ export const BluetoothPage: React.FC = () => {
             </div>
           )}
         </div>
-
-        {/* ── How to Pair & Transfer Files Guide ─────────────────────────── */}
-        {showGuide && (
-          <div className="card-base p-5 border-indigo-500/20 bg-slate-900/70 space-y-3">
-            <h3 className="text-xs font-mono uppercase tracking-wider text-indigo-400 flex items-center gap-2">
-              <Info className="w-4 h-4" />
-              <span>How to Pair &amp; Transfer Files</span>
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-300">
-              <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1">
-                <div className="font-semibold text-slate-100">1. Discover Devices</div>
-                <p className="text-slate-400 leading-relaxed">
-                  Put your phone, laptop, or speaker into pairing mode and click{' '}
-                  <strong className="text-slate-200">Scan for Devices</strong>. Or click{' '}
-                  <strong className="text-slate-200">Make Pi Discoverable</strong> to pair from your
-                  phone.
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1">
-                <div className="font-semibold text-slate-100">2. Pair &amp; Connect</div>
-                <p className="text-slate-400 leading-relaxed">
-                  Click <strong className="text-indigo-400">Pair</strong> on a nearby device and
-                  accept the confirmation prompt on that device. Once paired, click{' '}
-                  <strong className="text-sky-400">Connect</strong>.
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1">
-                <div className="font-semibold text-slate-100">3. Transfer Files</div>
-                <p className="text-slate-400 leading-relaxed">
-                  On any paired device card, click{' '}
-                  <strong className="text-indigo-400">Send File</strong> to push a file from your
-                  browser or from the Raspberry Pi over Bluetooth OBEX.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* ── Scan Panel (OS-style, no manual timer) ─────────────────────── */}
         {canRead && (
@@ -453,6 +426,7 @@ export const BluetoothPage: React.FC = () => {
           </div>
         )}
       </div>
+      )}
     </PageContainer>
   );
 };
