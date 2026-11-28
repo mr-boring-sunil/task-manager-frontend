@@ -18,6 +18,7 @@ import {
   Loader2,
   CheckCircle2,
   XCircle,
+  X,
 } from 'lucide-react';
 import { BluetoothDevice, BluetoothActionResult } from '../../types/bluetooth';
 import { useBluetooth } from '../../context/BluetoothContext';
@@ -147,18 +148,28 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
       {/* Result feedback */}
       {lastResult && (
         <div
-          className={`flex items-center gap-1.5 text-[11px] font-mono px-2 py-1 rounded-lg border ${
+          className={`flex items-center justify-between gap-1.5 text-[11px] font-mono px-2 py-1 rounded-lg border ${
             lastResult.success
               ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
               : 'text-rose-400 bg-rose-500/10 border-rose-500/20'
           }`}
         >
-          {lastResult.success ? (
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <XCircle className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span className="truncate">{lastResult.error ?? 'Success'}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            {lastResult.success ? (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <XCircle className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span className="truncate">{lastResult.error ?? 'Success'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLastResult(null)}
+            className="text-slate-400 hover:text-slate-200 shrink-0"
+            aria-label="Dismiss message"
+          >
+            <X className="w-3 h-3" />
+          </button>
         </div>
       )}
 
