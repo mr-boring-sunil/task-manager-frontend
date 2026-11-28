@@ -35,7 +35,11 @@ export class BluetoothService {
   }
 
   async scanDevices(): Promise<BluetoothScanResult> {
-    const res = await apiClient.post<BluetoothScanResult>('/api/v1/bluetooth/scan', {});
+    const res = await apiClient.request<BluetoothScanResult>(
+      '/api/v1/bluetooth/scan',
+      { method: 'POST', body: JSON.stringify({}) },
+      30000
+    );
     return res.data;
   }
 
@@ -47,8 +51,10 @@ export class BluetoothService {
   }
 
   async connectDevice(mac: string): Promise<BluetoothActionResult> {
-    const res = await apiClient.post<BluetoothActionResult>(
-      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/connect`
+    const res = await apiClient.request<BluetoothActionResult>(
+      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/connect`,
+      { method: 'POST' },
+      20000
     );
     return res.data;
   }
@@ -61,8 +67,10 @@ export class BluetoothService {
   }
 
   async pairDevice(mac: string): Promise<BluetoothActionResult> {
-    const res = await apiClient.post<BluetoothActionResult>(
-      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/pair`
+    const res = await apiClient.request<BluetoothActionResult>(
+      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/pair`,
+      { method: 'POST' },
+      30000
     );
     return res.data;
   }
