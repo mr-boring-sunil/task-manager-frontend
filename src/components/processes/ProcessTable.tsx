@@ -37,9 +37,9 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
   isLoading = false,
 }) => {
   const isCompact = typeof window !== 'undefined' && localStorage.getItem('rpi_taskmgr_table_density') === 'compact';
-  const headerClass = isCompact
-    ? 'px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider select-none'
-    : 'table-header-cell';
+  const baseHeaderClass = isCompact
+    ? 'px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider select-none'
+    : 'px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider select-none';
 
   const renderSortIcon = (field: string) => {
     if (sortBy !== field) {
@@ -75,7 +75,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
               <tr className="border-b border-slate-800 bg-slate-900/90 text-slate-400">
                 <th
                   onClick={() => handleHeaderClick('pid')}
-                  className={`${headerClass} cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-left cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span>PID</span>
@@ -84,7 +84,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('name')}
-                  className={`${headerClass} cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-left cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Process Name</span>
@@ -93,7 +93,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('username')}
-                  className={`${headerClass} cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-left cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span>User</span>
@@ -102,7 +102,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('cpu')}
-                  className={`${headerClass} text-right cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-right cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center justify-end gap-1.5">
                     <span>CPU %</span>
@@ -111,7 +111,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('memory')}
-                  className={`${headerClass} text-right cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-right cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center justify-end gap-1.5">
                     <span>RAM %</span>
@@ -120,7 +120,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('memoryUsage')}
-                  className={`${headerClass} text-right cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-right cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center justify-end gap-1.5">
                     <span>Resident</span>
@@ -129,7 +129,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('state')}
-                  className={`${headerClass} cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-left cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span>State</span>
@@ -138,7 +138,7 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('priority')}
-                  className={`${headerClass} text-center cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-center cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span>Nice</span>
@@ -147,18 +147,20 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
                 </th>
                 <th
                   onClick={() => handleHeaderClick('startTime')}
-                  className={`${headerClass} cursor-pointer hover:text-slate-200`}
+                  className={`${baseHeaderClass} text-left cursor-pointer hover:text-slate-200`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Started</span>
                     {renderSortIcon('startTime')}
                   </div>
                 </th>
-                <th className={headerClass}>
+                <th className={`${baseHeaderClass} text-left`}>
                   <span>Command</span>
                 </th>
-                <th className={`${headerClass} text-right pr-4`}>
-                  <span>Actions</span>
+                <th className={`${baseHeaderClass} text-right pr-4`}>
+                  <div className="flex items-center justify-end">
+                    <span>Actions</span>
+                  </div>
                 </th>
               </tr>
             </thead>
