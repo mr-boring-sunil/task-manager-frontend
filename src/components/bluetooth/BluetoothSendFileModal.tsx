@@ -181,10 +181,13 @@ export const BluetoothSendFileModal: React.FC<BluetoothSendFileModalProps> = ({
             </div>
           )}
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            The target device must support Bluetooth File Transfer (OBEX Object Push) and accept the
-            incoming file prompt when it appears.
-          </p>
+          <div className="p-2.5 rounded-xl bg-slate-950/40 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+            <p className="font-semibold text-slate-300">Tips for receiving files:</p>
+            <ul className="list-disc list-inside space-y-0.5 text-slate-400 text-[10px]">
+              <li><strong className="text-slate-300">Windows PC:</strong> Right-click Bluetooth icon in taskbar &rarr; select <em>&ldquo;Receive a File&rdquo;</em> before clicking Send.</li>
+              <li><strong className="text-slate-300">Android:</strong> Keep Bluetooth on, unlock screen, and accept the notification prompt.</li>
+            </ul>
+          </div>
 
           {/* Status Feedback */}
           {result && (

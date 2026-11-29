@@ -73,7 +73,7 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
     const res = await fn();
     setLastResult(res);
     if (res.success) {
-      setTimeout(() => setLastResult(null), 4000);
+      setTimeout(() => setLastResult(null), 6000);
     }
   };
 
@@ -160,7 +160,7 @@ export const BluetoothDeviceCard: React.FC<BluetoothDeviceCardProps> = ({ device
             ) : (
               <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             )}
-            <span className="break-words">{lastResult.error ?? 'Success'}</span>
+            <span className="break-words">{lastResult.message ?? lastResult.error ?? 'Success'}</span>
           </div>
           <button
             type="button"

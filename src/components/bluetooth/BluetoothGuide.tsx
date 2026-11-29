@@ -73,15 +73,15 @@ export const BluetoothGuide: React.FC<BluetoothGuideProps> = ({ onClose }) => {
         <div className="card-base p-5 space-y-2">
           <div className="flex items-center gap-2 text-indigo-400 text-xs font-mono uppercase">
             <Link className="w-4 h-4" />
-            <span>Step 2 · Pair &amp; Connect</span>
+            <span>Step 2 · Pair Devices</span>
           </div>
           <h3 className="text-sm font-semibold text-slate-100">
-            Pair and Connect to the Device
+            Pair with the Target Device
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
             Click <strong className="text-indigo-400">Pair</strong> on the discovered device card
-            and accept the pairing prompt on your target device. Once paired, click{' '}
-            <strong className="text-sky-400">Connect</strong>.
+            and confirm the PIN/prompt on your target phone or PC. Once paired, smartphones and
+            PCs connect on-demand automatically when sending files (no continuous connection needed).
           </p>
         </div>
 

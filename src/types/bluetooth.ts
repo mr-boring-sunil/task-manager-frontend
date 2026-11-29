@@ -31,6 +31,7 @@ export interface BluetoothScanResult {
 export interface BluetoothActionResult {
   success: boolean;
   mac: string;
+  message?: string;
   error?: string;
 }
 
