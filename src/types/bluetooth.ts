@@ -62,6 +62,23 @@ export interface IncomingBluetoothTransfer {
   timeoutSec?: number;
 }
 
+export interface PiFileItem {
+  name: string;
+  path: string;
+  type: 'file' | 'directory';
+  size: number;
+  extension?: string | null;
+  modifiedAt: string;
+}
+
+export interface PiBrowseResult {
+  currentPath: string;
+  parentPath: string | null;
+  homePath: string;
+  items: PiFileItem[];
+  count: number;
+}
+
 export type BluetoothAction =
   | 'connect'
   | 'disconnect'

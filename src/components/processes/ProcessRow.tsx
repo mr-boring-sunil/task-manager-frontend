@@ -28,6 +28,8 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
   isLoading = false,
 }) => {
   const isUnknown = process.state.toLowerCase() === 'unknown';
+  const isCompact = typeof window !== 'undefined' && localStorage.getItem('rpi_taskmgr_table_density') === 'compact';
+  const cellClass = isCompact ? 'px-4 py-1.5 text-xs whitespace-nowrap' : 'table-body-cell';
 
   return (
     <tr
@@ -42,12 +44,12 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
       title={isUnknown ? 'State unknown — kernel reported an unrecognised state code' : undefined}
     >
       {/* PID */}
-      <td className="table-body-cell font-mono text-xs font-semibold text-rose-400">
+      <td className={`${cellClass} font-mono text-xs font-semibold text-rose-400`}>
         {process.pid}
       </td>
 
       {/* Process Name */}
-      <td className="table-body-cell">
+      <td className={cellClass}>
         <div className="font-medium text-slate-100 flex items-center gap-1.5">
           <span className="truncate max-w-[140px] md:max-w-[200px]" title={process.name}>
             {process.name}
@@ -56,12 +58,12 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
       </td>
 
       {/* User */}
-      <td className="table-body-cell font-mono text-xs text-slate-300">
+      <td className={`${cellClass} font-mono text-xs text-slate-300`}>
         {process.username}
       </td>
 
       {/* CPU % */}
-      <td className="table-body-cell font-mono text-xs font-semibold text-right">
+      <td className={`${cellClass} font-mono text-xs font-semibold text-right`}>
         <span
           className={
             process.cpu > 50
@@ -76,22 +78,22 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
       </td>
 
       {/* Memory % */}
-      <td className="table-body-cell font-mono text-xs text-right text-slate-300">
+      <td className={`${cellClass} font-mono text-xs text-right text-slate-300`}>
         {formatPercentage(process.memory)}
       </td>
 
       {/* Resident Memory */}
-      <td className="table-body-cell font-mono text-xs text-right text-slate-300">
+      <td className={`${cellClass} font-mono text-xs text-right text-slate-300`}>
         {formatBytes(process.memoryUsage)}
       </td>
 
       {/* State */}
-      <td className="table-body-cell">
+      <td className={cellClass}>
         <StatusBadge state={process.state} size="sm" />
       </td>
 
       {/* Priority (Nice) */}
-      <td className="table-body-cell font-mono text-xs text-center text-slate-400">
+      <td className={`${cellClass} font-mono text-xs text-center text-slate-400`}>
         {process.priority !== null ? (
           <span
             className={`px-1.5 py-0.5 rounded ${
@@ -108,18 +110,18 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
       </td>
 
       {/* Start Time */}
-      <td className="table-body-cell font-mono text-xs text-slate-400">
+      <td className={`${cellClass} font-mono text-xs text-slate-400`}>
         {formatDate(process.startTime)}
       </td>
 
       {/* Command (Truncated, full in title) */}
-      <td className="table-body-cell text-xs font-mono text-slate-400 max-w-[180px] lg:max-w-xs truncate" title={process.command}>
+      <td className={`${cellClass} text-xs font-mono text-slate-400 max-w-[180px] lg:max-w-xs truncate`} title={process.command}>
         {process.command || process.name}
       </td>
 
       {/* Actions */}
       <td
-        className="table-body-cell text-right pr-4"
+        className={`${cellClass} text-right pr-4`}
         onClick={(e) => e.stopPropagation()} // Prevent row click
       >
         <ProcessActions

@@ -1,235 +1,306 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Server,
-  Key,
+  User,
+  ShieldCheck,
   Palette,
   Clock,
-  Info,
+  Thermometer,
+  Shield,
+  Layers,
+  RotateCcw,
   CheckCircle2,
-  AlertCircle,
-  ExternalLink,
-  ShieldCheck,
+  Info,
+  LogOut,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { PageContainer } from '../components/layout/PageContainer';
 import { useBackend } from '../context/BackendContext';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatDate } from '../utils/formatDate';
 
+// Local storage preference keys
+const REFRESH_RATE_KEY = 'rpi_taskmgr_refresh_rate';
+const TEMP_UNIT_KEY = 'rpi_taskmgr_temp_unit';
+const TABLE_DENSITY_KEY = 'rpi_taskmgr_table_density';
+const CONFIRM_TERMINATE_KEY = 'rpi_taskmgr_confirm_terminate';
+const HIDE_KERNEL_THREADS_KEY = 'rpi_taskmgr_hide_kernel_threads';
+const DEFAULT_SORT_KEY = 'rpi_taskmgr_default_sort';
+
 export const SettingsPage: React.FC = () => {
+  const navigate = useNavigate();
   const {
     baseUrl,
-    setBaseUrl,
-    token,
-    authType,
-    setAuthCredentials,
     isOnline,
     health,
     lastConnected,
-    lastError,
-    checkConnection,
     historyWindowSeconds,
     setHistoryWindowSeconds,
   } = useBackend();
 
+  const { user, logout, clearDevice } = useAuth();
   const { theme, setTheme } = useTheme();
 
-  // Local form states
-  const [inputUrl, setInputUrl] = useState(baseUrl);
-  const [inputToken, setInputToken] = useState(token || '');
-  const [inputAuthType, setInputAuthType] = useState<'apiKey' | 'bearer'>(authType);
-  const [isTesting, setIsTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  // Local preferences state
+  const [refreshRate, setRefreshRate] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(REFRESH_RATE_KEY);
+      if (saved) return parseInt(saved, 10);
+    }
+    return 1000; // 1 second
+  });
 
-  const handleTestConnection = async () => {
-    setIsTesting(true);
-    setTestResult(null);
-    try {
-      const ok = await checkConnection();
-      if (ok) {
-        setTestResult({
-          success: true,
-          message: 'Connection successful! Backend CEE engine is healthy.',
-        });
-      } else {
-        setTestResult({
-          success: false,
-          message: lastError || 'Connection failed. Verify host IP and port.',
-        });
-      }
-    } catch (err: any) {
-      setTestResult({
-        success: false,
-        message: err.message || 'Connection failed',
-      });
-    } finally {
-      setIsTesting(false);
+  const [tempUnit, setTempUnit] = useState<'celsius' | 'fahrenheit'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(TEMP_UNIT_KEY);
+      if (saved === 'fahrenheit' || saved === 'celsius') return saved;
+    }
+    return 'celsius';
+  });
+
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(TABLE_DENSITY_KEY);
+      if (saved === 'compact' || saved === 'standard') return saved;
+    }
+    return 'standard';
+  });
+
+  const [confirmTerminate, setConfirmTerminate] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(CONFIRM_TERMINATE_KEY);
+      if (saved !== null) return saved === 'true';
+    }
+    return true; // Default to safe confirmation
+  });
+
+  const [hideKernelThreads, setHideKernelThreads] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(HIDE_KERNEL_THREADS_KEY);
+      if (saved !== null) return saved === 'true';
+    }
+    return false;
+  });
+
+  const [defaultSort, setDefaultSort] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(DEFAULT_SORT_KEY);
+      if (saved) return saved;
+    }
+    return 'cpu';
+  });
+
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  const showFeedback = (msg: string) => {
+    setFeedbackMessage(msg);
+    setTimeout(() => setFeedbackMessage(null), 3000);
+  };
+
+  const updatePreference = (key: string, value: string, successMsg?: string) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(key, value);
+    }
+    if (successMsg) {
+      showFeedback(successMsg);
     }
   };
 
-  const handleSaveApiSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    setBaseUrl(inputUrl);
-    setAuthCredentials(inputToken.trim() ? inputToken.trim() : null, inputAuthType);
-    setSaveMessage('Backend settings updated and reconnected.');
-    setTimeout(() => setSaveMessage(null), 3000);
+  const handleRefreshRateChange = (rate: number) => {
+    setRefreshRate(rate);
+    updatePreference(REFRESH_RATE_KEY, String(rate), `Telemetry stream rate set to ${rate}ms.`);
+  };
+
+  const handleTempUnitChange = (unit: 'celsius' | 'fahrenheit') => {
+    setTempUnit(unit);
+    updatePreference(
+      TEMP_UNIT_KEY,
+      unit,
+      `Temperature display unit updated to °${unit === 'celsius' ? 'C' : 'F'}.`
+    );
+  };
+
+  const handleTableDensityChange = (density: 'standard' | 'compact') => {
+    setTableDensity(density);
+    updatePreference(TABLE_DENSITY_KEY, density, `Process table density set to ${density}.`);
+  };
+
+  const handleConfirmTerminateToggle = () => {
+    const nextVal = !confirmTerminate;
+    setConfirmTerminate(nextVal);
+    updatePreference(
+      CONFIRM_TERMINATE_KEY,
+      String(nextVal),
+      nextVal
+        ? 'Process termination confirmation enabled (recommended).'
+        : 'Process termination confirmation disabled.'
+    );
+  };
+
+  const handleHideKernelThreadsToggle = () => {
+    const nextVal = !hideKernelThreads;
+    setHideKernelThreads(nextVal);
+    updatePreference(
+      HIDE_KERNEL_THREADS_KEY,
+      String(nextVal),
+      nextVal
+        ? 'Linux kernel threads will be hidden from the process list.'
+        : 'All processes including kernel threads are shown.'
+    );
+  };
+
+  const handleDefaultSortChange = (sort: string) => {
+    setDefaultSort(sort);
+    updatePreference(DEFAULT_SORT_KEY, sort, `Default process sort column set to ${sort.toUpperCase()}.`);
+  };
+
+  const handleResetDefaults = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(REFRESH_RATE_KEY);
+      localStorage.removeItem(TEMP_UNIT_KEY);
+      localStorage.removeItem(TABLE_DENSITY_KEY);
+      localStorage.removeItem(CONFIRM_TERMINATE_KEY);
+      localStorage.removeItem(HIDE_KERNEL_THREADS_KEY);
+      localStorage.removeItem(DEFAULT_SORT_KEY);
+    }
+    setHistoryWindowSeconds(60);
+    setTheme('dark');
+    setRefreshRate(1000);
+    setTempUnit('celsius');
+    setTableDensity('standard');
+    setConfirmTerminate(true);
+    setHideKernelThreads(false);
+    setDefaultSort('cpu');
+    showFeedback('All dashboard preferences restored to factory defaults.');
+  };
+
+  const handleSwitchDevice = () => {
+    clearDevice();
+    navigate('/discover');
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
   };
 
   return (
     <PageContainer
-      title="Settings & Host Configuration"
-      subtitle="Manage Raspberry Pi connection, authentication, chart windows, and theme"
+      title="Dashboard Settings"
+      subtitle="Customize interface appearance, telemetry streaming, and process management preferences"
     >
       <div className="max-w-4xl space-y-6">
-        {saveMessage && (
-          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>{saveMessage}</span>
+        {feedbackMessage && (
+          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{feedbackMessage}</span>
           </div>
         )}
 
-        {/* SECTION 1: Backend API Connection */}
-        <div className="card-base p-6 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500">
-              <Server className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-100">Raspberry Pi Host Connection</h3>
-              <p className="text-xs text-slate-400">
-                Specify local network IP or hostname of the Raspberry Pi Node.js server
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveApiSettings} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Backend Server URL
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  value={inputUrl}
-                  onChange={(e) => setInputUrl(e.target.value)}
-                  placeholder="http://192.168.1.100:5000 or http://localhost:5000"
-                  required
-                  className="flex-1 px-3.5 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-500 transition"
-                />
-                <button
-                  type="button"
-                  onClick={handleTestConnection}
-                  disabled={isTesting}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-mono font-medium transition disabled:opacity-50"
-                >
-                  {isTesting ? 'Testing...' : 'Test Ping'}
-                </button>
+        {/* SECTION 1: Connected Raspberry Pi Node & Session Overview */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Active Device Card */}
+          <div className="card-base p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                  <Server className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-100">Host Connection</h3>
+                  <p className="text-xs text-slate-400">Active Raspberry Pi Node</p>
+                </div>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Default: <code className="text-slate-400">http://localhost:5000</code>. On a local LAN, set to your Pi&apos;s static IP (e.g. <code className="text-slate-400">http://192.168.1.45:5000</code>).
-              </p>
-            </div>
-
-            {testResult && (
-              <div
-                className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
-                  testResult.success
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                  isOnline
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                    : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                 }`}
               >
-                {testResult.success ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                )}
-                <span>{testResult.message}</span>
-              </div>
-            )}
+                {isOnline ? 'Connected' : 'Offline'}
+              </span>
+            </div>
 
-            {/* Connection Status Box */}
-            <div className="p-3.5 rounded-xl bg-slate-850 border border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">State</span>
-                <span className={isOnline ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                  {isOnline ? 'Connected' : 'Disconnected'}
+            <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1.5 text-xs font-mono">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Server Address:</span>
+                <span className="text-slate-200 font-semibold truncate max-w-[200px]" title={baseUrl}>
+                  {baseUrl}
                 </span>
               </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Last Sync</span>
-                <span className="text-slate-300">
-                  {lastConnected ? formatDate(lastConnected.toISOString()) : 'Never'}
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Engine Status:</span>
+                <span className="text-slate-300">{health?.status || 'Operational'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Last Sync:</span>
+                <span className="text-slate-400">
+                  {lastConnected ? formatDate(lastConnected.toISOString()) : 'Active session'}
                 </span>
               </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Engine Status</span>
-                <span className="text-slate-200">{health?.status || 'Unknown'}</span>
-              </div>
             </div>
 
-            {/* SECTION 2: Authentication Credentials */}
-            <div className="pt-4 border-t border-slate-800 space-y-3">
-              <div className="flex items-center gap-2">
-                <Key className="w-4 h-4 text-amber-400" />
-                <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wider">
-                  Protected Process Operations Authentication
-                </h4>
-              </div>
+            <button
+              type="button"
+              onClick={handleSwitchDevice}
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
+              <span>Switch or Discover Other SBC</span>
+            </button>
+          </div>
 
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Process lifecycle mutations (killing, pausing, resuming, creating processes, changing nice priority) require authorization headers. SSE streams and telemetry overview are public and unauthenticated.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* User Session Card */}
+          <div className="card-base p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                  <User className="w-5 h-5" />
+                </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Credential Type
-                  </label>
-                  <select
-                    value={inputAuthType}
-                    onChange={(e) => setInputAuthType(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-mono text-slate-200 focus:outline-none focus:border-rose-500"
-                  >
-                    <option value="apiKey">API Key (x-api-key)</option>
-                    <option value="bearer">Bearer Token (Authorization)</option>
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    API Key / Signed Token Value
-                  </label>
-                  <input
-                    type="password"
-                    value={inputToken}
-                    onChange={(e) => setInputToken(e.target.value)}
-                    placeholder="Enter API Key or session token..."
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-rose-500"
-                  />
+                  <h3 className="text-sm font-semibold text-slate-100">User Account</h3>
+                  <p className="text-xs text-slate-400">Authenticated Session</p>
                 </div>
               </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono border bg-amber-500/10 text-amber-300 border-amber-500/30 capitalize">
+                {user?.role || 'User'}
+              </span>
+            </div>
 
-              <div className="p-3 rounded-xl bg-slate-850 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <div>
-                  <strong>Security Architecture:</strong> Credentials are kept in memory and browser session storage. They are never logged or passed in query strings. In backend dev mode, fallback authentication is permitted for testing.
-                </div>
+            <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1.5 text-xs font-mono">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Username:</span>
+                <span className="text-slate-200 font-semibold">{user?.username || 'admin'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Permissions:</span>
+                <span className="text-emerald-400 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{user?.role === 'admin' ? 'Full Access (Admin)' : 'Read-Only (Viewer)'}</span>
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Auth Method:</span>
+                <span className="text-slate-400">Secure Session Cookie</span>
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-medium transition shadow-sm"
-              >
-                Save &amp; Apply Connection
-              </button>
-            </div>
-          </form>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 transition"
+            >
+              <LogOut className="w-3.5 h-3.5 text-rose-400" />
+              <span>Sign Out of Dashboard</span>
+            </button>
+          </div>
         </div>
 
-        {/* SECTION 3: Appearance & Theme */}
-        <div className="card-base p-6 space-y-4">
+        {/* SECTION 2: Interface & Theme Preferences */}
+        <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400">
               <Palette className="w-5 h-5" />
@@ -237,118 +308,324 @@ export const SettingsPage: React.FC = () => {
             <div>
               <h3 className="text-sm font-semibold text-slate-100">Interface Appearance</h3>
               <p className="text-xs text-slate-400">
-                Choose between Technical Dark Mode, Light Mode, or Follow OS System Theme
+                Adjust visual theme and layout density for your display environment
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { id: 'dark' as const, label: 'Dark Mode', desc: 'Optimized for monitors' },
-              { id: 'light' as const, label: 'Light Mode', desc: 'High contrast daylight' },
-              { id: 'system' as const, label: 'System Theme', desc: 'Match OS preference' },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTheme(t.id)}
-                className={`p-3.5 rounded-xl border text-left transition ${
-                  theme === t.id
-                    ? 'border-rose-500 bg-rose-500/10 text-white'
-                    : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700'
-                }`}
-              >
-                <div className="text-xs font-semibold">{t.label}</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{t.desc}</div>
-              </button>
-            ))}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-2">Color Theme</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { id: 'dark' as const, label: 'Dark Mode', desc: 'Engineered for low light & OLED' },
+                  { id: 'light' as const, label: 'Light Mode', desc: 'High-contrast daylight theme' },
+                  { id: 'system' as const, label: 'System Theme', desc: 'Syncs with operating system' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTheme(t.id);
+                      showFeedback(`Theme changed to ${t.label}.`);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      theme === t.id
+                        ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
+                        : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{t.label}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{t.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-2">
+                Process Table Density
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleTableDensityChange('standard')}
+                  className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                    tableDensity === 'standard'
+                      ? 'border-rose-500 bg-rose-500/10 text-white'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-semibold">Standard Spacing</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">Spacious touch-friendly padding</div>
+                  </div>
+                  <Layers className="w-4 h-4 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTableDensityChange('compact')}
+                  className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
+                    tableDensity === 'compact'
+                      ? 'border-rose-500 bg-rose-500/10 text-white'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-semibold">Compact View</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">High information density (shows more rows)</div>
+                  </div>
+                  <Layers className="w-4 h-4 text-slate-400" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* SECTION 4: Chart & Telemetry Preferences */}
-        <div className="card-base p-6 space-y-4">
+        {/* SECTION 3: Monitoring & Telemetry Preferences */}
+        <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-100">Telemetry History Window</h3>
+              <h3 className="text-sm font-semibold text-slate-100">Monitoring &amp; Telemetry</h3>
               <p className="text-xs text-slate-400">
-                Rolling duration of samples plotted in live performance charts
+                Configure real-time charting duration, polling cadence, and display units
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { sec: 30, label: '30 Seconds' },
-              { sec: 60, label: '60 Seconds (Default)' },
-              { sec: 120, label: '2 Minutes' },
-              { sec: 300, label: '5 Minutes' },
-            ].map((w) => (
-              <button
-                key={w.sec}
-                type="button"
-                onClick={() => setHistoryWindowSeconds(w.sec)}
-                className={`p-3 rounded-xl border text-center transition font-mono text-xs ${
-                  historyWindowSeconds === w.sec
-                    ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
-                    : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
-                }`}
-              >
-                {w.label}
-              </button>
-            ))}
+          <div className="space-y-4">
+            {/* Chart History Window */}
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Chart Rolling History Window
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  { sec: 30, label: '30 Seconds' },
+                  { sec: 60, label: '60 Seconds (Default)' },
+                  { sec: 120, label: '2 Minutes' },
+                  { sec: 300, label: '5 Minutes' },
+                ].map((w) => (
+                  <button
+                    key={w.sec}
+                    type="button"
+                    onClick={() => {
+                      setHistoryWindowSeconds(w.sec);
+                      showFeedback(`Chart history window set to ${w.label}.`);
+                    }}
+                    className={`p-2.5 rounded-xl border text-center transition font-mono text-xs ${
+                      historyWindowSeconds === w.sec
+                        ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
+                        : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Stream Update Interval */}
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Telemetry Stream Cadence
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {[
+                  { rate: 500, label: 'Fast (500 ms)', desc: 'High responsiveness' },
+                  { rate: 1000, label: 'Standard (1.0 s)', desc: 'Balanced SBC profile' },
+                  { rate: 2000, label: 'Relaxed (2.0 s)', desc: 'Minimal CPU usage' },
+                ].map((r) => (
+                  <button
+                    key={r.rate}
+                    type="button"
+                    onClick={() => handleRefreshRateChange(r.rate)}
+                    className={`p-3 rounded-xl border text-left transition ${
+                      refreshRate === r.rate
+                        ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-semibold'
+                        : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="text-xs font-mono">{r.label}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{r.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Temperature Unit */}
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Temperature Unit
+              </label>
+              <div className="grid grid-cols-2 gap-3 max-w-xs">
+                <button
+                  type="button"
+                  onClick={() => handleTempUnitChange('celsius')}
+                  className={`p-2.5 rounded-xl border text-center transition font-mono text-xs flex items-center justify-center gap-1.5 ${
+                    tempUnit === 'celsius'
+                      ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
+                      : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Thermometer className="w-3.5 h-3.5" />
+                  <span>Celsius (°C)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTempUnitChange('fahrenheit')}
+                  className={`p-2.5 rounded-xl border text-center transition font-mono text-xs flex items-center justify-center gap-1.5 ${
+                    tempUnit === 'fahrenheit'
+                      ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
+                      : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Thermometer className="w-3.5 h-3.5" />
+                  <span>Fahrenheit (°F)</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <p className="text-[11px] text-slate-500">
-            Charts record samples received in this browser session. Data is not artificially simulated.
-          </p>
         </div>
 
-        {/* SECTION 5: About & Architecture */}
-        <div className="card-base p-6 space-y-4">
+        {/* SECTION 4: Process Management Safeguards */}
+        <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-              <Info className="w-5 h-5" />
+              <Shield className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-100">About Task Manager</h3>
+              <h3 className="text-sm font-semibold text-slate-100">Process Safeguards &amp; Filtering</h3>
               <p className="text-xs text-slate-400">
-                Unified Linux System Monitor engineered for Raspberry Pi 3B
+                Operational guardrails and filtering rules for system process management
               </p>
             </div>
           </div>
 
-          <div className="space-y-3 text-xs font-mono text-slate-300">
-            <div className="p-4 rounded-xl bg-slate-850 border border-slate-800 space-y-2">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Dashboard Frontend Version:</span>
-                <span className="text-slate-200 font-bold">1.0.0 (Vite + React + TS)</span>
+          <div className="space-y-3.5">
+            {/* Safety Confirmation Dialog Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800">
+              <div>
+                <h4 className="text-xs font-semibold text-slate-200">
+                  Confirm Process Termination
+                </h4>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Display confirmation dialog before delivering SIGTERM or SIGKILL signals
+                </p>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Backend API Gateway (CEE):</span>
-                <span className="text-slate-200">Express + SSE Stream Hub</span>
+              <button
+                type="button"
+                onClick={handleConfirmTerminateToggle}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  confirmTerminate ? 'bg-rose-600' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    confirmTerminate ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Hide Kernel Threads Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800">
+              <div>
+                <h4 className="text-xs font-semibold text-slate-200">
+                  Filter Out Linux Kernel Threads
+                </h4>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Hide bracketed background worker threads (e.g. kthreadd, kworker) to unclutter user processes
+                </p>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Scheduling Engine (SE):</span>
-                <span className="text-slate-200">Linux /proc &amp; POSIX Signals</span>
+              <button
+                type="button"
+                onClick={handleHideKernelThreadsToggle}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  hideKernelThreads ? 'bg-rose-600' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    hideKernelThreads ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Default Process Sort Column */}
+            <div className="p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-semibold text-slate-200">Default Sort Metric</h4>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Initial ordering applied when navigating to the process table
+                </p>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Database &amp; Security Engine (DSE):</span>
-                <span className="text-slate-200">SQLite WAL + RBAC Guard</span>
+              <div className="flex gap-1.5">
+                {[
+                  { id: 'cpu', label: 'CPU %' },
+                  { id: 'memory', label: 'Memory' },
+                  { id: 'pid', label: 'PID' },
+                  { id: 'name', label: 'Name' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => handleDefaultSortChange(s.id)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono transition ${
+                      defaultSort === s.id
+                        ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
+                        : 'border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Swagger OpenAPI Spec:</span>
-                <a
-                  href={`${baseUrl}/api/docs`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-rose-400 hover:underline flex items-center gap-1"
-                >
-                  <span>/api/docs</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+            </div>
+          </div>
+        </div>
+
+        {/* SECTION 5: System Information & Reset */}
+        <div className="card-base p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-slate-400">
+                <Info className="w-5 h-5" />
               </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">System Information</h3>
+                <p className="text-xs text-slate-400">Application build and storage persistence</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-300 hover:text-white transition"
+              title="Reset all preferences to defaults"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+              <span>Reset Defaults</span>
+            </button>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-850 border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+            <div>
+              <span className="text-slate-500 block text-[10px] uppercase">Dashboard Version</span>
+              <span className="text-slate-200 font-bold">1.0.0 (Release)</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-[10px] uppercase">Hardware Target</span>
+              <span className="text-slate-200">Raspberry Pi OS (Linux)</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block text-[10px] uppercase">Client Preferences</span>
+              <span className="text-slate-300">Saved in Local Storage</span>
             </div>
           </div>
         </div>

@@ -17,13 +17,14 @@ export const ProcessesPage: React.FC = () => {
 
   // Query parameters state
   const [query, setQuery] = useState<ProcessListQuery>(() => {
+    const savedSort = typeof window !== 'undefined' ? localStorage.getItem('rpi_taskmgr_default_sort') : null;
     return {
       page: parseInt(searchParams.get('page') || '1', 10),
       limit: parseInt(searchParams.get('limit') || '50', 10),
       search: searchParams.get('search') || undefined,
       state: searchParams.get('state') || undefined,
       username: searchParams.get('username') || undefined,
-      sortBy: (searchParams.get('sortBy') as any) || 'cpu',
+      sortBy: (searchParams.get('sortBy') as any) || (savedSort as any) || 'cpu',
       order: (searchParams.get('order') as any) || 'desc',
     };
   });
@@ -146,6 +147,15 @@ export const ProcessesPage: React.FC = () => {
     [processes]
   );
 
+  // Filter out Linux kernel threads if preference is enabled in Settings
+  const hideKernelThreads = typeof window !== 'undefined' && localStorage.getItem('rpi_taskmgr_hide_kernel_threads') === 'true';
+  const displayedProcesses = useMemo(() => {
+    if (!hideKernelThreads) return processes;
+    return processes.filter(
+      (p) => !(p.ppid === 2 || (p.name.startsWith('[') && p.name.endsWith(']')))
+    );
+  }, [processes, hideKernelThreads]);
+
   // Process Actions Handlers
   const handlePause = async (pid: number) => {
     try {
@@ -187,7 +197,7 @@ export const ProcessesPage: React.FC = () => {
 
       {/* Main Process Table */}
       <ProcessTable
-        processes={processes}
+        processes={displayedProcesses}
         pagination={pagination}
         selectedPid={inspectPid}
         onSelectProcess={(proc) => setInspectPid(proc.pid)}
@@ -198,7 +208,17 @@ export const ProcessesPage: React.FC = () => {
         onPause={handlePause}
         onResume={handleResume}
         onChangePriority={(proc) => setPriorityProcess(proc)}
-        onTerminate={(proc) => setTerminateProcess(proc)}
+        onTerminate={(proc) => {
+          const needConfirm =
+            typeof window !== 'undefined'
+              ? localStorage.getItem('rpi_taskmgr_confirm_terminate') !== 'false'
+              : true;
+          if (needConfirm) {
+            setTerminateProcess(proc);
+          } else {
+            processService.terminateProcess(proc.pid, 'SIGTERM').then(() => fetchProcesses());
+          }
+        }}
         isLoading={isLoading}
       />
 
@@ -219,7 +239,20 @@ export const ProcessesPage: React.FC = () => {
             fetchProcesses();
           }}
           onChangePriority={(proc) => setPriorityProcess(proc)}
-          onTerminate={(proc) => setTerminateProcess(proc)}
+          onTerminate={(proc) => {
+            const needConfirm =
+              typeof window !== 'undefined'
+                ? localStorage.getItem('rpi_taskmgr_confirm_terminate') !== 'false'
+                : true;
+            if (needConfirm) {
+              setTerminateProcess(proc);
+            } else {
+              processService.terminateProcess(proc.pid, 'SIGTERM').then(() => {
+                fetchProcesses();
+                setInspectPid(null);
+              });
+            }
+          }}
           actionLoading={actionLoading}
         />
       )}

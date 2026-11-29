@@ -10,6 +10,13 @@ interface TemperatureCardProps {
 
 export const TemperatureCard: React.FC<TemperatureCardProps> = ({ celsius, status, onClick }) => {
   const isAvailable = status === 'available' && typeof celsius === 'number' && !isNaN(celsius);
+  const tempUnit = typeof window !== 'undefined' ? localStorage.getItem('rpi_taskmgr_temp_unit') || 'celsius' : 'celsius';
+  const isFahrenheit = tempUnit === 'fahrenheit';
+
+  const displayTemp = isAvailable && celsius !== null
+    ? (isFahrenheit ? `${((celsius * 9) / 5 + 32).toFixed(1)} °F` : `${celsius.toFixed(1)} °C`)
+    : 'N/A';
+  const targetTemp = isFahrenheit ? '< 158.0 °F' : '< 70.0 °C';
 
   let tempColor = 'text-emerald-400';
   let badgeText = 'Normal';
@@ -52,7 +59,7 @@ export const TemperatureCard: React.FC<TemperatureCardProps> = ({ celsius, statu
   return (
     <MetricCard
       title="Thermal"
-      value={isAvailable && celsius !== null ? `${celsius.toFixed(1)} °C` : 'N/A'}
+      value={displayTemp}
       subtitle={
         isAvailable
           ? 'Broadcom BCM2837 SoC Sensor'
@@ -69,7 +76,7 @@ export const TemperatureCard: React.FC<TemperatureCardProps> = ({ celsius, statu
         {isAvailable ? (
           <div className="flex justify-between">
             <span>Thermal Target:</span>
-            <span className="text-slate-300">&lt; 70.0 °C</span>
+            <span className="text-slate-300">{targetTemp}</span>
           </div>
         ) : (
           <p className="text-[11px] text-slate-500 italic">
