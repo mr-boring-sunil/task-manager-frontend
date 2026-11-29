@@ -191,7 +191,7 @@ export const SettingsPage: React.FC = () => {
       title="Dashboard Settings"
       subtitle="Customize interface appearance, telemetry streaming, and process management preferences"
     >
-      <div className="max-w-4xl space-y-6">
+      <div className="space-y-6">
         {feedbackMessage && (
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -200,53 +200,55 @@ export const SettingsPage: React.FC = () => {
         )}
 
         {/* SECTION 1: Connected Raspberry Pi Node & Session Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {/* Active Device Card */}
-          <div className="card-base p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                  <Server className="w-5 h-5" />
+          <div className="card-base p-5 flex flex-col justify-between space-y-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 shrink-0">
+                    <Server className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-slate-100">Host Connection</h3>
+                    <p className="text-xs text-slate-400">Active Raspberry Pi Node</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-100">Host Connection</h3>
-                  <p className="text-xs text-slate-400">Active Raspberry Pi Node</p>
-                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono border shrink-0 ${
+                    isOnline
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                  }`}
+                >
+                  {isOnline ? 'Connected' : 'Offline'}
+                </span>
               </div>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                  isOnline
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                    : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                }`}
-              >
-                {isOnline ? 'Connected' : 'Offline'}
-              </span>
-            </div>
 
-            <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1.5 text-xs font-mono">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Server Address:</span>
-                <span className="text-slate-200 font-semibold truncate max-w-[200px]" title={baseUrl}>
-                  {baseUrl}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Engine Status:</span>
-                <span className="text-slate-300">{health?.status || 'Operational'}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Last Sync:</span>
-                <span className="text-slate-400">
-                  {lastConnected ? formatDate(lastConnected.toISOString()) : 'Active session'}
-                </span>
+              <div className="p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 space-y-2 text-xs font-mono">
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Server Address:</span>
+                  <span className="text-slate-200 font-semibold truncate max-w-[200px]" title={baseUrl}>
+                    {baseUrl}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Engine Status:</span>
+                  <span className="text-slate-300">{health?.status || 'Operational'}</span>
+                </div>
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Last Sync:</span>
+                  <span className="text-slate-400">
+                    {lastConnected ? formatDate(lastConnected.toISOString()) : 'Active session'}
+                  </span>
+                </div>
               </div>
             </div>
 
             <button
               type="button"
               onClick={handleSwitchDevice}
-              className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition"
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition mt-auto"
             >
               <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
               <span>Switch or Discover Other SBC</span>
@@ -254,44 +256,46 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           {/* User Session Card */}
-          <div className="card-base p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                  <User className="w-5 h-5" />
+          <div className="card-base p-5 flex flex-col justify-between space-y-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 shrink-0">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-slate-100">User Account</h3>
+                    <p className="text-xs text-slate-400">Authenticated Session</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-100">User Account</h3>
-                  <p className="text-xs text-slate-400">Authenticated Session</p>
-                </div>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono border bg-amber-500/10 text-amber-300 border-amber-500/30 capitalize">
-                {user?.role || 'User'}
-              </span>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-850/80 border border-slate-800 space-y-1.5 text-xs font-mono">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Username:</span>
-                <span className="text-slate-200 font-semibold">{user?.username || 'admin'}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Permissions:</span>
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>{user?.role === 'admin' ? 'Full Access (Admin)' : 'Read-Only (Viewer)'}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono border bg-amber-500/10 text-amber-300 border-amber-500/30 capitalize shrink-0">
+                  {user?.role || 'User'}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500 text-[11px]">Auth Method:</span>
-                <span className="text-slate-400">Secure Session Cookie</span>
+
+              <div className="p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 space-y-2 text-xs font-mono">
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Username:</span>
+                  <span className="text-slate-200 font-semibold">{user?.username || 'admin'}</span>
+                </div>
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Permissions:</span>
+                  <span className="text-emerald-400 flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>{user?.role === 'admin' ? 'Full Access (Admin)' : 'Read-Only (Viewer)'}</span>
+                  </span>
+                </div>
+                <div className="flex justify-between items-center h-6">
+                  <span className="text-slate-500 text-[11px]">Auth Method:</span>
+                  <span className="text-slate-400">Secure Session Cookie</span>
+                </div>
               </div>
             </div>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 transition"
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 transition mt-auto"
             >
               <LogOut className="w-3.5 h-3.5 text-rose-400" />
               <span>Sign Out of Dashboard</span>
@@ -302,10 +306,10 @@ export const SettingsPage: React.FC = () => {
         {/* SECTION 2: Interface & Theme Preferences */}
         <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400">
+            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 shrink-0">
               <Palette className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-100">Interface Appearance</h3>
               <p className="text-xs text-slate-400">
                 Adjust visual theme and layout density for your display environment
@@ -329,14 +333,14 @@ export const SettingsPage: React.FC = () => {
                       setTheme(t.id);
                       showFeedback(`Theme changed to ${t.label}.`);
                     }}
-                    className={`p-3 rounded-xl border text-left transition ${
+                    className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
                       theme === t.id
                         ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
                         : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                     }`}
                   >
                     <div className="text-xs font-semibold">{t.label}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{t.desc}</div>
+                    <div className="text-[10px] text-slate-500 mt-1">{t.desc}</div>
                   </button>
                 ))}
               </div>
@@ -352,15 +356,15 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => handleTableDensityChange('standard')}
                   className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
                     tableDensity === 'standard'
-                      ? 'border-rose-500 bg-rose-500/10 text-white'
-                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700'
+                      ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
                   <div>
                     <div className="text-xs font-semibold">Standard Spacing</div>
                     <div className="text-[10px] text-slate-500 mt-0.5">Spacious touch-friendly padding</div>
                   </div>
-                  <Layers className="w-4 h-4 text-slate-400" />
+                  <Layers className={`w-4 h-4 shrink-0 ${tableDensity === 'standard' ? 'text-rose-400' : 'text-slate-500'}`} />
                 </button>
 
                 <button
@@ -368,15 +372,15 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => handleTableDensityChange('compact')}
                   className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
                     tableDensity === 'compact'
-                      ? 'border-rose-500 bg-rose-500/10 text-white'
-                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700'
+                      ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
                   <div>
                     <div className="text-xs font-semibold">Compact View</div>
                     <div className="text-[10px] text-slate-500 mt-0.5">High information density (shows more rows)</div>
                   </div>
-                  <Layers className="w-4 h-4 text-slate-400" />
+                  <Layers className={`w-4 h-4 shrink-0 ${tableDensity === 'compact' ? 'text-rose-400' : 'text-slate-500'}`} />
                 </button>
               </div>
             </div>
@@ -386,10 +390,10 @@ export const SettingsPage: React.FC = () => {
         {/* SECTION 3: Monitoring & Telemetry Preferences */}
         <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 shrink-0">
               <Clock className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-100">Monitoring &amp; Telemetry</h3>
               <p className="text-xs text-slate-400">
                 Configure real-time charting duration, polling cadence, and display units
@@ -444,14 +448,14 @@ export const SettingsPage: React.FC = () => {
                     key={r.rate}
                     type="button"
                     onClick={() => handleRefreshRateChange(r.rate)}
-                    className={`p-3 rounded-xl border text-left transition ${
+                    className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
                       refreshRate === r.rate
                         ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-semibold'
-                        : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                        : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                     }`}
                   >
                     <div className="text-xs font-mono">{r.label}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{r.desc}</div>
+                    <div className="text-[10px] text-slate-500 mt-1">{r.desc}</div>
                   </button>
                 ))}
               </div>
@@ -462,30 +466,37 @@ export const SettingsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Temperature Unit
               </label>
-              <div className="grid grid-cols-2 gap-3 max-w-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => handleTempUnitChange('celsius')}
-                  className={`p-2.5 rounded-xl border text-center transition font-mono text-xs flex items-center justify-center gap-1.5 ${
+                  className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
                     tempUnit === 'celsius'
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
-                      : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                      ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
-                  <Thermometer className="w-3.5 h-3.5" />
-                  <span>Celsius (°C)</span>
+                  <div>
+                    <div className="text-xs font-semibold">Celsius (°C)</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">Standard metric SI thermal unit</div>
+                  </div>
+                  <Thermometer className={`w-4 h-4 shrink-0 ${tempUnit === 'celsius' ? 'text-rose-400' : 'text-slate-500'}`} />
                 </button>
+
                 <button
                   type="button"
                   onClick={() => handleTempUnitChange('fahrenheit')}
-                  className={`p-2.5 rounded-xl border text-center transition font-mono text-xs flex items-center justify-center gap-1.5 ${
+                  className={`p-3 rounded-xl border text-left transition flex items-center justify-between ${
                     tempUnit === 'fahrenheit'
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
-                      : 'border-slate-800 bg-slate-850 text-slate-400 hover:border-slate-700'
+                      ? 'border-rose-500 bg-rose-500/10 text-white shadow-sm'
+                      : 'border-slate-800 bg-slate-850/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
-                  <Thermometer className="w-3.5 h-3.5" />
-                  <span>Fahrenheit (°F)</span>
+                  <div>
+                    <div className="text-xs font-semibold">Fahrenheit (°F)</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">Imperial thermal scale</div>
+                  </div>
+                  <Thermometer className={`w-4 h-4 shrink-0 ${tempUnit === 'fahrenheit' ? 'text-rose-400' : 'text-slate-500'}`} />
                 </button>
               </div>
             </div>
@@ -495,10 +506,10 @@ export const SettingsPage: React.FC = () => {
         {/* SECTION 4: Process Management Safeguards */}
         <div className="card-base p-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
               <Shield className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-100">Process Safeguards &amp; Filtering</h3>
               <p className="text-xs text-slate-400">
                 Operational guardrails and filtering rules for system process management
@@ -508,8 +519,8 @@ export const SettingsPage: React.FC = () => {
 
           <div className="space-y-3.5">
             {/* Safety Confirmation Dialog Toggle */}
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800">
-              <div>
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 gap-4">
+              <div className="min-w-0">
                 <h4 className="text-xs font-semibold text-slate-200">
                   Confirm Process Termination
                 </h4>
@@ -523,6 +534,7 @@ export const SettingsPage: React.FC = () => {
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                   confirmTerminate ? 'bg-rose-600' : 'bg-slate-700'
                 }`}
+                aria-label="Toggle process termination confirmation"
               >
                 <span
                   className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -533,8 +545,8 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Hide Kernel Threads Toggle */}
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800">
-              <div>
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 gap-4">
+              <div className="min-w-0">
                 <h4 className="text-xs font-semibold text-slate-200">
                   Filter Out Linux Kernel Threads
                 </h4>
@@ -548,6 +560,7 @@ export const SettingsPage: React.FC = () => {
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                   hideKernelThreads ? 'bg-rose-600' : 'bg-slate-700'
                 }`}
+                aria-label="Toggle kernel threads filtering"
               >
                 <span
                   className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -559,13 +572,13 @@ export const SettingsPage: React.FC = () => {
 
             {/* Default Process Sort Column */}
             <div className="p-3.5 rounded-xl bg-slate-850/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h4 className="text-xs font-semibold text-slate-200">Default Sort Metric</h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   Initial ordering applied when navigating to the process table
                 </p>
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 {[
                   { id: 'cpu', label: 'CPU %' },
                   { id: 'memory', label: 'Memory' },
@@ -576,10 +589,10 @@ export const SettingsPage: React.FC = () => {
                     key={s.id}
                     type="button"
                     onClick={() => handleDefaultSortChange(s.id)}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono transition ${
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono transition text-center min-w-[64px] ${
                       defaultSort === s.id
-                        ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold'
-                        : 'border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'border-rose-500 bg-rose-500/10 text-rose-300 font-bold shadow-sm'
+                        : 'border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-600'
                     }`}
                   >
                     {s.label}
@@ -592,12 +605,12 @@ export const SettingsPage: React.FC = () => {
 
         {/* SECTION 5: System Information & Reset */}
         <div className="card-base p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-slate-400">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-slate-400 shrink-0">
                 <Info className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-slate-100">System Information</h3>
                 <p className="text-xs text-slate-400">Application build and storage persistence</p>
               </div>
@@ -606,7 +619,7 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleResetDefaults}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-300 hover:text-white transition"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-300 hover:text-white transition shrink-0"
               title="Reset all preferences to defaults"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
@@ -614,7 +627,7 @@ export const SettingsPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-850 border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+          <div className="p-4 rounded-xl bg-slate-850/80 border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
             <div>
               <span className="text-slate-500 block text-[10px] uppercase">Dashboard Version</span>
               <span className="text-slate-200 font-bold">1.0.0 (Release)</span>
