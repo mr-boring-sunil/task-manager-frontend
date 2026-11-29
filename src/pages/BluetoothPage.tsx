@@ -24,7 +24,6 @@ import { LoadingState } from '../components/common/LoadingState';
 import { BluetoothDeviceCard } from '../components/bluetooth/BluetoothDeviceCard';
 import { BluetoothScanProgress } from '../components/bluetooth/BluetoothScanProgress';
 import { BluetoothGuide } from '../components/bluetooth/BluetoothGuide';
-import { BluetoothIncomingTransferModal } from '../components/bluetooth/BluetoothIncomingTransferModal';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes } from '../utils/formatBytes';
@@ -57,24 +56,6 @@ export const BluetoothPage: React.FC = () => {
   const [togglingDiscoverable, setTogglingDiscoverable] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
-  useEffect(() => {
-    const init = async () => {
-      await Promise.all([
-        fetchAdapterState(),
-        fetchDevices(),
-        fetchPairedDevices(),
-        fetchReceivedFiles(),
-      ]);
-      setInitLoaded(true);
-    };
-    init();
-  }, [fetchAdapterState, fetchDevices, fetchPairedDevices, fetchReceivedFiles]);
-
-  const handleScan = () => {
-    if (scanStatus === 'scanning') return;
-    startScan();
-  };
-
   const handleRefreshDevices = async () => {
     await Promise.all([
       fetchAdapterState(),
@@ -82,6 +63,15 @@ export const BluetoothPage: React.FC = () => {
       fetchPairedDevices(),
       fetchReceivedFiles(),
     ]);
+  };
+
+  useEffect(() => {
+    handleRefreshDevices().then(() => setInitLoaded(true));
+  }, [fetchAdapterState, fetchDevices, fetchPairedDevices, fetchReceivedFiles]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleScan = () => {
+    if (scanStatus === 'scanning') return;
+    startScan();
   };
 
   const handleToggleDiscoverable = async () => {
@@ -122,16 +112,13 @@ export const BluetoothPage: React.FC = () => {
   const adapterOff = adapter && !adapter.powered;
 
   // Merge paired status and freshest enrichment into known device list
-  const pairedMap = new Map(pairedDevices.map((d) => [d.mac, d]));
-  const allDevices = devices.map((d) => {
-    const p = pairedMap.get(d.mac);
-    return p ? { ...d, ...p, paired: true } : d;
-  });
+  const deviceMap = new Map<string, typeof devices[0]>();
+  devices.forEach((d) => deviceMap.set(d.mac, d));
   pairedDevices.forEach((pd) => {
-    if (!allDevices.find((d) => d.mac === pd.mac)) {
-      allDevices.push(pd);
-    }
+    const existing = deviceMap.get(pd.mac);
+    deviceMap.set(pd.mac, existing ? { ...existing, ...pd, paired: true } : { ...pd, paired: true });
   });
+  const allDevices = Array.from(deviceMap.values());
 
   const connectedDevices = allDevices.filter((d) => d.connected);
   const pairedNotConnected = allDevices.filter((d) => d.paired && !d.connected);
@@ -446,7 +433,6 @@ export const BluetoothPage: React.FC = () => {
         )}
       </div>
       )}
-      <BluetoothIncomingTransferModal />
     </PageContainer>
   );
 };

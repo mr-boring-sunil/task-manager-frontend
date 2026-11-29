@@ -20,6 +20,8 @@ import {
   IncomingBluetoothTransfer,
 } from '../types/bluetooth';
 import { bluetoothService } from '../services/bluetoothService';
+import { useAuth } from './AuthContext';
+import { BluetoothIncomingTransferModal } from '../components/bluetooth/BluetoothIncomingTransferModal';
 
 type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
 
@@ -74,6 +76,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [actionState, setActionState] = useState<ActionState | null>(null);
   const [adapterLoading, setAdapterLoading] = useState(false);
   const [adapterError, setAdapterError] = useState<string | null>(null);
+  const { isAuthenticated } = useAuth();
   const scanActiveRef = useRef(false);
 
   const fetchAdapterState = useCallback(async () => {
@@ -124,13 +127,17 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch (_) {}
   }, []);
 
-  // Poll for incoming transfer authorization requests every 2.5 seconds
+  // Poll for incoming transfer authorization requests only when authenticated
   React.useEffect(() => {
+    if (!isAuthenticated) {
+      setPendingTransfers([]);
+      return;
+    }
     fetchPendingTransfers();
     fetchAutoAccept();
     const interval = setInterval(fetchPendingTransfers, 2500);
     return () => clearInterval(interval);
-  }, [fetchPendingTransfers, fetchAutoAccept]);
+  }, [isAuthenticated, fetchPendingTransfers, fetchAutoAccept]);
 
   const startScan = useCallback(async () => {
     if (scanActiveRef.current) return;
@@ -260,6 +267,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }}
     >
       {children}
+      {isAuthenticated && <BluetoothIncomingTransferModal />}
     </BluetoothContext.Provider>
   );
 };
