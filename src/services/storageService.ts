@@ -1,0 +1,37 @@
+/**
+ * Storage & File System API Service
+ * Centralized service for browsing and deleting files and directories on Raspberry Pi.
+ * Raspberry Pi Task Manager — Dashboard
+ */
+
+import { apiClient } from './apiClient';
+import { BrowseFilesResult, DeleteFileResult } from '../types/storage';
+
+export class StorageService {
+  /**
+   * Browse files and directories on Raspberry Pi
+   * @param dirPath Optional directory path to inspect (defaults to homedir)
+   */
+  async browseFiles(dirPath?: string): Promise<BrowseFilesResult> {
+    const query = dirPath ? `?path=${encodeURIComponent(dirPath)}` : '';
+    const res = await apiClient.get<BrowseFilesResult>(`/api/v1/storage/files/browse${query}`);
+    return res.data;
+  }
+
+  /**
+   * Delete a file or directory on Raspberry Pi safely
+   * @param filePath Absolute path of the file or folder to delete
+   */
+  async deleteFile(filePath: string): Promise<DeleteFileResult> {
+    const res = await apiClient.request<DeleteFileResult>(
+      `/api/v1/storage/files?path=${encodeURIComponent(filePath)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ path: filePath }),
+      }
+    );
+    return res.data;
+  }
+}
+
+export const storageService = new StorageService();

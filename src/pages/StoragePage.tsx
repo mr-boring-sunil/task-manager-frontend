@@ -7,6 +7,7 @@ import { metricsService } from '../services/metricsService';
 import { DiskMetric } from '../types/metrics';
 import { formatBytes } from '../utils/formatBytes';
 import { formatPercentage } from '../utils/formatPercentage';
+import { FileExplorer } from '../components/explorer/FileExplorer';
 
 export const StoragePage: React.FC = () => {
   const [filesystems, setFilesystems] = useState<DiskMetric[]>([]);
@@ -150,6 +151,20 @@ export const StoragePage: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+
+          {/* Centralized Modern File Explorer */}
+          <div className="space-y-2">
+            <FileExplorer
+              mode="manage"
+              allowDelete={true}
+              title="Raspberry Pi File Explorer"
+              description="Browse directories, inspect file sizes and timestamps, and manage files on Raspberry Pi"
+              onDeleteSuccess={() => {
+                // Refresh disk metrics in background to reflect freed disk space
+                fetchDiskMetrics();
+              }}
+            />
           </div>
 
           {/* Filesystem Table */}

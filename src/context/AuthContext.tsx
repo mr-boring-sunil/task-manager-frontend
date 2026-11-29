@@ -29,9 +29,13 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [selectedDevice, setSelectedDeviceState] = useState<DiscoveredDevice | null>(() =>
-    deviceDiscoveryService.getSelectedDevice()
-  );
+  const [selectedDevice, setSelectedDeviceState] = useState<DiscoveredDevice | null>(() => {
+    const dev = deviceDiscoveryService.getSelectedDevice();
+    if (dev && dev.url) {
+      apiClient.setBaseUrl(dev.url);
+    }
+    return dev;
+  });
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);

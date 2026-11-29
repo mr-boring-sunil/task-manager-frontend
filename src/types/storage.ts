@@ -1,0 +1,28 @@
+/**
+ * Storage & File System Types
+ * Raspberry Pi Task Manager — Dashboard
+ */
+
+export interface FileItem {
+  name: string;
+  path: string;
+  type: 'file' | 'directory';
+  size: number;
+  extension: string | null;
+  modifiedAt: string;
+}
+
+export interface BrowseFilesResult {
+  currentPath: string;
+  parentPath: string | null;
+  homePath: string;
+  items: FileItem[];
+  count: number;
+}
+
+export interface DeleteFileResult {
+  success: boolean;
+  path: string;
+  name?: string;
+  isDirectory?: boolean;
+}

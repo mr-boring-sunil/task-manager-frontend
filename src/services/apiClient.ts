@@ -19,6 +19,7 @@ export class ApiClientError extends Error {
 const BASE_URL_STORAGE_KEY = 'rpi_taskmgr_base_url';
 const API_TOKEN_STORAGE_KEY = 'rpi_taskmgr_api_token';
 const AUTH_TYPE_STORAGE_KEY = 'rpi_taskmgr_auth_type'; // 'apiKey' | 'bearer'
+const SELECTED_DEVICE_KEY = 'rpi_taskmgr_selected_device';
 
 export class ApiClient {
   private baseUrl: string;
@@ -29,14 +30,38 @@ export class ApiClient {
   private unauthorizedListeners: Array<() => void> = [];
 
   constructor() {
-    // Default to origin in browser or http://localhost:5000 if different port
-    const savedUrl = typeof window !== 'undefined' ? sessionStorage.getItem(BASE_URL_STORAGE_KEY) : null;
-    this.baseUrl = savedUrl || 'http://localhost:5000';
+    let savedUrl: string | null = null;
+    let savedToken: string | null = null;
+    let savedAuthType: 'apiKey' | 'bearer' = 'apiKey';
 
     if (typeof window !== 'undefined') {
-      this.token = sessionStorage.getItem(API_TOKEN_STORAGE_KEY) || null;
-      this.authType = (sessionStorage.getItem(AUTH_TYPE_STORAGE_KEY) as any) || 'apiKey';
+      try {
+        const rawDevice = localStorage.getItem(SELECTED_DEVICE_KEY);
+        if (rawDevice) {
+          const parsed = JSON.parse(rawDevice);
+          if (parsed && parsed.url) {
+            savedUrl = parsed.url;
+          }
+        }
+      } catch (_) {}
+
+      if (!savedUrl) {
+        savedUrl = localStorage.getItem(BASE_URL_STORAGE_KEY) || sessionStorage.getItem(BASE_URL_STORAGE_KEY);
+      }
+
+      savedToken = localStorage.getItem(API_TOKEN_STORAGE_KEY) || sessionStorage.getItem(API_TOKEN_STORAGE_KEY);
+      savedAuthType = (localStorage.getItem(AUTH_TYPE_STORAGE_KEY) ||
+        sessionStorage.getItem(AUTH_TYPE_STORAGE_KEY) ||
+        'apiKey') as any;
+
+      if (!savedUrl && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        savedUrl = `http://${window.location.hostname}:5000`;
+      }
     }
+
+    this.baseUrl = (savedUrl || 'http://localhost:5000').trim().replace(/\/+$/, '');
+    this.token = savedToken || null;
+    this.authType = savedAuthType;
   }
 
   public getBaseUrl(): string {
@@ -44,10 +69,14 @@ export class ApiClient {
   }
 
   public setBaseUrl(url: string): void {
+    if (!url) return;
     // Strip trailing slashes
     this.baseUrl = url.trim().replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
-      sessionStorage.setItem(BASE_URL_STORAGE_KEY, this.baseUrl);
+      try {
+        localStorage.setItem(BASE_URL_STORAGE_KEY, this.baseUrl);
+        sessionStorage.setItem(BASE_URL_STORAGE_KEY, this.baseUrl);
+      } catch (_) {}
     }
   }
 
@@ -60,13 +89,19 @@ export class ApiClient {
     this.authType = authType;
 
     if (typeof window !== 'undefined') {
-      if (this.token) {
-        sessionStorage.setItem(API_TOKEN_STORAGE_KEY, this.token);
-        sessionStorage.setItem(AUTH_TYPE_STORAGE_KEY, this.authType);
-      } else {
-        sessionStorage.removeItem(API_TOKEN_STORAGE_KEY);
-        sessionStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
-      }
+      try {
+        if (this.token) {
+          localStorage.setItem(API_TOKEN_STORAGE_KEY, this.token);
+          localStorage.setItem(AUTH_TYPE_STORAGE_KEY, this.authType);
+          sessionStorage.setItem(API_TOKEN_STORAGE_KEY, this.token);
+          sessionStorage.setItem(AUTH_TYPE_STORAGE_KEY, this.authType);
+        } else {
+          localStorage.removeItem(API_TOKEN_STORAGE_KEY);
+          localStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
+          sessionStorage.removeItem(API_TOKEN_STORAGE_KEY);
+          sessionStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
+        }
+      } catch (_) {}
     }
   }
 
@@ -151,7 +186,7 @@ export class ApiClient {
         );
       }
 
-      if (response.status === 401 && !path.includes('/auth/login')) {
+      if (response.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/session')) {
         // Trigger unauthorized listeners for session expiry / revocation
         this.unauthorizedListeners.forEach((fn) => {
           try {

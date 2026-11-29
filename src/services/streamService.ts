@@ -88,7 +88,13 @@ export class StreamManager {
     this.setChannelState(channel, 'connecting');
 
     const baseUrl = apiClient.getBaseUrl();
-    const url = `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}`;
+    const { token, authType } = apiClient.getAuthCredentials();
+    const tokenParam = token
+      ? authType === 'apiKey'
+        ? `&apiKey=${encodeURIComponent(token)}`
+        : `&token=${encodeURIComponent(token)}`
+      : '';
+    const url = `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}${tokenParam}`;
 
     try {
       const es = new EventSource(url, { withCredentials: true });
