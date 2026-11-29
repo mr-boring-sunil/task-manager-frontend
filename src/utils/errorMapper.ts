@@ -13,9 +13,9 @@ export function mapBackendError(code: string | undefined, fallbackMessage?: stri
     case 'PERMISSION_DENIED':
       return 'Permission denied. This operation requires elevated Linux system privileges.';
     case 'UNAUTHORIZED':
-      return 'Authentication required. Please configure a valid API key or Bearer token in Settings.';
+      return fallbackMessage || 'Authentication required. Please sign in with your Linux credentials.';
     case 'FORBIDDEN':
-      return 'Access forbidden for your current role or API key.';
+      return fallbackMessage || 'Access forbidden for your current role or permissions.';
     case 'INVALID_PRIORITY':
       return 'Nice priority must be an integer between -20 (highest priority) and 19 (lowest priority). Negative values may require CAP_SYS_NICE.';
     case 'VALIDATION_ERROR':
