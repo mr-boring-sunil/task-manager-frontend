@@ -17,6 +17,7 @@ import {
   BluetoothActionResult,
   BluetoothFileTransferResult,
   ReceivedBluetoothFile,
+  IncomingBluetoothTransfer,
 } from '../types/bluetooth';
 import { bluetoothService } from '../services/bluetoothService';
 
@@ -33,6 +34,8 @@ interface BluetoothContextType {
   devices: BluetoothDevice[];
   pairedDevices: BluetoothDevice[];
   receivedFiles: ReceivedBluetoothFile[];
+  pendingTransfers: IncomingBluetoothTransfer[];
+  autoAccept: boolean;
   scanStatus: ScanStatus;
   scanError: string | null;
   actionState: ActionState | null;
@@ -43,6 +46,7 @@ interface BluetoothContextType {
   fetchDevices: () => Promise<void>;
   fetchPairedDevices: () => Promise<void>;
   fetchReceivedFiles: () => Promise<void>;
+  fetchPendingTransfers: () => Promise<void>;
   startScan: () => Promise<void>;
   setDiscoverable: (enabled: boolean) => Promise<void>;
   connectDevice: (mac: string) => Promise<BluetoothActionResult>;
@@ -51,6 +55,9 @@ interface BluetoothContextType {
   unpairDevice: (mac: string) => Promise<BluetoothActionResult>;
   trustDevice: (mac: string) => Promise<BluetoothActionResult>;
   sendFile: (mac: string, filePath: string) => Promise<BluetoothFileTransferResult>;
+  acceptTransfer: (id: string) => Promise<{ success: boolean; id: string }>;
+  rejectTransfer: (id: string) => Promise<{ success: boolean; id: string }>;
+  setAutoAccept: (enabled: boolean) => Promise<void>;
 }
 
 const BluetoothContext = createContext<BluetoothContextType | undefined>(undefined);
@@ -60,6 +67,8 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [devices, setDevices] = useState<BluetoothDevice[]>([]);
   const [pairedDevices, setPairedDevices] = useState<BluetoothDevice[]>([]);
   const [receivedFiles, setReceivedFiles] = useState<ReceivedBluetoothFile[]>([]);
+  const [pendingTransfers, setPendingTransfers] = useState<IncomingBluetoothTransfer[]>([]);
+  const [autoAccept, setAutoAcceptState] = useState(false);
   const [scanStatus, setScanStatus] = useState<ScanStatus>('idle');
   const [scanError, setScanError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<ActionState | null>(null);
@@ -100,6 +109,28 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setReceivedFiles(files);
     } catch (_) {}
   }, []);
+
+  const fetchPendingTransfers = useCallback(async () => {
+    try {
+      const list = await bluetoothService.getPendingTransfers();
+      setPendingTransfers(list);
+    } catch (_) {}
+  }, []);
+
+  const fetchAutoAccept = useCallback(async () => {
+    try {
+      const val = await bluetoothService.getAutoAccept();
+      setAutoAcceptState(val);
+    } catch (_) {}
+  }, []);
+
+  // Poll for incoming transfer authorization requests every 2.5 seconds
+  React.useEffect(() => {
+    fetchPendingTransfers();
+    fetchAutoAccept();
+    const interval = setInterval(fetchPendingTransfers, 2500);
+    return () => clearInterval(interval);
+  }, [fetchPendingTransfers, fetchAutoAccept]);
 
   const startScan = useCallback(async () => {
     if (scanActiveRef.current) return;
@@ -174,6 +205,27 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     []
   );
 
+  const acceptTransfer = useCallback(
+    async (id: string) => {
+      const res = await bluetoothService.acceptTransfer(id);
+      setPendingTransfers((prev) => prev.filter((t) => t.id !== id));
+      setTimeout(fetchReceivedFiles, 2000);
+      return res;
+    },
+    [fetchReceivedFiles]
+  );
+
+  const rejectTransfer = useCallback(async (id: string) => {
+    const res = await bluetoothService.rejectTransfer(id);
+    setPendingTransfers((prev) => prev.filter((t) => t.id !== id));
+    return res;
+  }, []);
+
+  const setAutoAccept = useCallback(async (enabled: boolean) => {
+    const val = await bluetoothService.setAutoAccept(enabled);
+    setAutoAcceptState(val);
+  }, []);
+
   return (
     <BluetoothContext.Provider
       value={{
@@ -181,6 +233,8 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         devices,
         pairedDevices,
         receivedFiles,
+        pendingTransfers,
+        autoAccept,
         scanStatus,
         scanError,
         actionState,
@@ -191,6 +245,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         fetchDevices,
         fetchPairedDevices,
         fetchReceivedFiles,
+        fetchPendingTransfers,
         startScan,
         setDiscoverable,
         connectDevice,
@@ -199,6 +254,9 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         unpairDevice,
         trustDevice,
         sendFile,
+        acceptTransfer,
+        rejectTransfer,
+        setAutoAccept,
       }}
     >
       {children}

@@ -24,6 +24,7 @@ import { LoadingState } from '../components/common/LoadingState';
 import { BluetoothDeviceCard } from '../components/bluetooth/BluetoothDeviceCard';
 import { BluetoothScanProgress } from '../components/bluetooth/BluetoothScanProgress';
 import { BluetoothGuide } from '../components/bluetooth/BluetoothGuide';
+import { BluetoothIncomingTransferModal } from '../components/bluetooth/BluetoothIncomingTransferModal';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes } from '../utils/formatBytes';
@@ -34,6 +35,7 @@ export const BluetoothPage: React.FC = () => {
     devices,
     pairedDevices,
     receivedFiles,
+    autoAccept,
     scanStatus,
     scanError,
     adapterLoading,
@@ -44,6 +46,7 @@ export const BluetoothPage: React.FC = () => {
     fetchReceivedFiles,
     startScan,
     setDiscoverable,
+    setAutoAccept,
   } = useBluetooth();
 
   const { hasPermission } = useAuth();
@@ -238,6 +241,21 @@ export const BluetoothPage: React.FC = () => {
                 </button>
               )}
 
+              {canConnect && (
+                <button
+                  onClick={() => setAutoAccept(!autoAccept)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono transition ${
+                    autoAccept
+                      ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border-slate-700'
+                  }`}
+                  title="When ON, incoming files are accepted automatically. When OFF, a confirmation pop-up is shown."
+                >
+                  <span className={`w-2 h-2 rounded-full ${autoAccept ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+                  <span>Auto-Accept: {autoAccept ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+
               <div className="flex items-center gap-5 text-xs font-mono text-slate-400">
                 <div className="text-center">
                   <div className="text-lg font-bold text-sky-400">{connectedDevices.length}</div>
@@ -428,6 +446,7 @@ export const BluetoothPage: React.FC = () => {
         )}
       </div>
       )}
+      <BluetoothIncomingTransferModal />
     </PageContainer>
   );
 };

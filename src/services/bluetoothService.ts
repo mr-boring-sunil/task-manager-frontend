@@ -12,6 +12,7 @@ import {
   BluetoothActionResult,
   BluetoothFileTransferResult,
   ReceivedBluetoothFile,
+  IncomingBluetoothTransfer,
 } from '../types/bluetooth';
 
 export class BluetoothService {
@@ -113,6 +114,42 @@ export class BluetoothService {
       '/api/v1/bluetooth/transfers/inbox'
     );
     return res.data?.files ?? [];
+  }
+
+  async getPendingTransfers(): Promise<IncomingBluetoothTransfer[]> {
+    const res = await apiClient.get<{ transfers: IncomingBluetoothTransfer[]; count: number }>(
+      '/api/v1/bluetooth/transfers/pending'
+    );
+    return res.data?.transfers ?? [];
+  }
+
+  async acceptTransfer(id: string): Promise<{ success: boolean; id: string; name?: string }> {
+    const res = await apiClient.post<{ success: boolean; id: string; name?: string }>(
+      `/api/v1/bluetooth/transfers/pending/${encodeURIComponent(id)}/accept`
+    );
+    return res.data;
+  }
+
+  async rejectTransfer(id: string): Promise<{ success: boolean; id: string; name?: string }> {
+    const res = await apiClient.post<{ success: boolean; id: string; name?: string }>(
+      `/api/v1/bluetooth/transfers/pending/${encodeURIComponent(id)}/reject`
+    );
+    return res.data;
+  }
+
+  async getAutoAccept(): Promise<boolean> {
+    const res = await apiClient.get<{ autoAccept: boolean }>(
+      '/api/v1/bluetooth/transfers/auto-accept'
+    );
+    return res.data?.autoAccept ?? false;
+  }
+
+  async setAutoAccept(autoAccept: boolean): Promise<boolean> {
+    const res = await apiClient.post<{ autoAccept: boolean }>(
+      '/api/v1/bluetooth/transfers/auto-accept',
+      { autoAccept }
+    );
+    return res.data?.autoAccept ?? false;
   }
 }
 

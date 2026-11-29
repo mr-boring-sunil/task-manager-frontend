@@ -94,10 +94,14 @@ export const BluetoothGuide: React.FC<BluetoothGuideProps> = ({ onClose }) => {
             Send &amp; Receive Files (OBEX)
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            On any paired device card, click{' '}
-            <strong className="text-indigo-400">Send File</strong> to send a file from the
-            Raspberry Pi. Accept the prompt on the receiving device. Incoming files sent to the Pi
-            appear in <strong className="text-slate-200">Received Files</strong>.
+            <strong className="text-slate-200">Sending to device:</strong> Click{' '}
+            <strong className="text-indigo-400">Send File</strong> on any paired card and enter
+            the file path on the Pi.<br />
+            <strong className="text-slate-200">Receiving onto Pi:</strong> On your phone or PC,
+            share a file via Bluetooth to <code className="text-sky-300">task-manager</code>. A confirmation
+            pop-up will appear on your dashboard to <strong className="text-emerald-400">Accept</strong> or{' '}
+            <strong className="text-rose-400">Reject</strong> the incoming file. Accepted files are saved to{' '}
+            <strong className="text-slate-200">Received Files</strong>.
           </p>
         </div>
       </div>

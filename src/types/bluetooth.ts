@@ -50,6 +50,18 @@ export interface ReceivedBluetoothFile {
   modifiedAt: string;
 }
 
+export interface IncomingBluetoothTransfer {
+  id: string;
+  transferPath: string;
+  name: string;
+  size: number;
+  type?: string;
+  deviceMac: string;
+  deviceName: string;
+  targetPath?: string;
+  timeoutSec?: number;
+}
+
 export type BluetoothAction =
   | 'connect'
   | 'disconnect'
