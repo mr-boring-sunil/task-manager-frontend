@@ -50,8 +50,7 @@ interface BluetoothContextType {
   pairDevice: (mac: string) => Promise<BluetoothActionResult>;
   unpairDevice: (mac: string) => Promise<BluetoothActionResult>;
   trustDevice: (mac: string) => Promise<BluetoothActionResult>;
-  sendFile: (mac: string, file: File) => Promise<BluetoothFileTransferResult>;
-  sendPiFile: (mac: string, filePath: string) => Promise<BluetoothFileTransferResult>;
+  sendFile: (mac: string, filePath: string) => Promise<BluetoothFileTransferResult>;
 }
 
 const BluetoothContext = createContext<BluetoothContextType | undefined>(undefined);
@@ -171,12 +170,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const sendFile = useCallback(
-    (mac: string, file: File) => bluetoothService.sendFile(mac, file),
-    []
-  );
-
-  const sendPiFile = useCallback(
-    (mac: string, filePath: string) => bluetoothService.sendPiFile(mac, filePath),
+    (mac: string, filePath: string) => bluetoothService.sendFile(mac, filePath),
     []
   );
 
@@ -205,7 +199,6 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         unpairDevice,
         trustDevice,
         sendFile,
-        sendPiFile,
       }}
     >
       {children}

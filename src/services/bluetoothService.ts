@@ -96,24 +96,7 @@ export class BluetoothService {
     return res.data;
   }
 
-  async sendFile(mac: string, file: File): Promise<BluetoothFileTransferResult> {
-    const buffer = await file.arrayBuffer();
-    const res = await apiClient.request<BluetoothFileTransferResult>(
-      `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/send-file`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'x-file-name': file.name,
-        },
-        body: buffer,
-      },
-      65000
-    );
-    return res.data;
-  }
-
-  async sendPiFile(mac: string, filePath: string): Promise<BluetoothFileTransferResult> {
+  async sendFile(mac: string, filePath: string): Promise<BluetoothFileTransferResult> {
     const res = await apiClient.request<BluetoothFileTransferResult>(
       `/api/v1/bluetooth/devices/${encodeURIComponent(mac)}/send-file`,
       {

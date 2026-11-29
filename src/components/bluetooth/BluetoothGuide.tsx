@@ -95,9 +95,9 @@ export const BluetoothGuide: React.FC<BluetoothGuideProps> = ({ onClose }) => {
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
             On any paired device card, click{' '}
-            <strong className="text-indigo-400">Send File</strong> to push a file from your browser
-            or from the Raspberry Pi. Accept the prompt on the receiving device. Incoming files
-            sent to the Pi appear in <strong className="text-slate-200">Received Files</strong>.
+            <strong className="text-indigo-400">Send File</strong> to send a file from the
+            Raspberry Pi. Accept the prompt on the receiving device. Incoming files sent to the Pi
+            appear in <strong className="text-slate-200">Received Files</strong>.
           </p>
         </div>
       </div>
