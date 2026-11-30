@@ -63,4 +63,30 @@ describe('StorageService Unit Tests', () => {
     expect(res.success).toBe(true);
     expect(res.name).toBe('temp.txt');
   });
+
+  it('zipFile issues POST /api/v1/storage/files/zip with target path and customName', async () => {
+    const mockZipResult = {
+      success: true,
+      archivePath: '/home/pi/Downloads/report.zip',
+      archiveName: 'report.zip',
+      sourcePath: '/home/pi/Downloads/report.pdf',
+      size: 512,
+      isDirectory: false,
+    };
+
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      success: true,
+      data: mockZipResult,
+    } as any);
+
+    const res = await storageService.zipFile('/home/pi/Downloads/report.pdf', 'report');
+
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/storage/files/zip', {
+      path: '/home/pi/Downloads/report.pdf',
+      customName: 'report',
+    });
+    expect(res.success).toBe(true);
+    expect(res.archiveName).toBe('report.zip');
+    expect(res.size).toBe(512);
+  });
 });

@@ -62,6 +62,10 @@ export interface FileExplorerProps {
   allowDelete?: boolean;
   /** Callback fired after successfully deleting a file */
   onDeleteSuccess?: (deletedPath: string) => void;
+  /** Whether zipping files/folders is allowed (defaults to true in 'manage', false in 'picker') */
+  allowZip?: boolean;
+  /** Callback fired after successfully compressing a file */
+  onZipSuccess?: (archivePath: string) => void;
   /** Compact styling for modals and narrow containers */
   compact?: boolean;
   /** Header title override */
@@ -82,6 +86,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   onPathChange,
   allowDelete: explicitAllowDelete,
   onDeleteSuccess,
+  allowZip: explicitAllowZip,
+  onZipSuccess,
   compact = false,
   title,
   description,
@@ -89,6 +95,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   disabled = false,
 }) => {
   const allowDelete = explicitAllowDelete !== undefined ? explicitAllowDelete : mode === 'manage';
+  const allowZip = explicitAllowZip !== undefined ? explicitAllowZip : mode === 'manage';
 
   // Navigation & Directory state
   const [currentPath, setCurrentPath] = useState<string>('');
@@ -97,6 +104,9 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const [items, setItems] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [dirError, setDirError] = useState<string | null>(null);
+
+  // Zipping state
+  const [zippingPath, setZippingPath] = useState<string | null>(null);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -197,6 +207,32 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       });
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  // Execute zip compression
+  const handleZipItem = async (item: FileItem) => {
+    if (disabled || isDeleting || Boolean(zippingPath)) return;
+    setZippingPath(item.path);
+    setActionFeedback(null);
+
+    try {
+      const res = await storageService.zipFile(item.path);
+      setActionFeedback({
+        type: 'success',
+        message: `Successfully created "${res.archiveName}" (${formatBytes(res.size)}).`,
+      });
+      onZipSuccess?.(res.archivePath);
+
+      // Refresh directory so new zip file appears
+      await loadDirectory(currentPath);
+    } catch (err: any) {
+      setActionFeedback({
+        type: 'error',
+        message: err.message || `Failed to zip "${item.name}".`,
+      });
+    } finally {
+      setZippingPath(null);
     }
   };
 
@@ -657,20 +693,42 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                       : 'bg-slate-900/50 hover:bg-slate-800/60 border-slate-800/80 hover:border-slate-700'
                   }`}
                 >
-                  {/* Delete button (Explorer / Manage mode) */}
-                  {allowDelete && (
-                    <button
-                      type="button"
-                      title={`Delete ${item.name}`}
-                      disabled={disabled || isDeleting}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setItemToDelete(item);
-                      }}
-                      className="absolute top-2 right-2 p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 opacity-0 group-hover:opacity-100 transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  {/* Action buttons (Zip & Delete for Storage / Manage mode) */}
+                  {(allowZip || allowDelete) && (
+                    <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                      {allowZip && (
+                        <button
+                          type="button"
+                          title={`Zip ${item.name}`}
+                          disabled={disabled || isDeleting || Boolean(zippingPath)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleZipItem(item);
+                          }}
+                          className="p-1 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/15 transition"
+                        >
+                          {zippingPath === item.path ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+                          ) : (
+                            <FileArchive className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
+                      {allowDelete && (
+                        <button
+                          type="button"
+                          title={`Delete ${item.name}`}
+                          disabled={disabled || isDeleting || Boolean(zippingPath)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setItemToDelete(item);
+                          }}
+                          className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   )}
 
                   {/* Icon */}
@@ -750,24 +808,43 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                         )}
                       </div>
                       <p className="text-[10px] font-mono text-slate-500 truncate flex items-center gap-2 mt-0.5">
-                        {isDir ? (
-                          <span className="text-slate-500 italic">Click to open</span>
-                        ) : (
-                          <span>{formatBytes(item.size)}</span>
+                        {!isDir && (
+                          <>
+                            <span>{formatBytes(item.size)}</span>
+                            <span>·</span>
+                          </>
                         )}
-                        <span>·</span>
                         <span>{formatDate(item.modifiedAt)}</span>
                       </p>
                     </div>
                   </div>
 
-                  {/* Right: Actions (Delete / Select / Open) */}
-                  <div className="shrink-0 flex items-center gap-2">
+                  {/* Right: Actions (Zip / Delete / Select) */}
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    {allowZip && (
+                      <button
+                        type="button"
+                        title={`Zip ${item.name}`}
+                        disabled={disabled || isDeleting || Boolean(zippingPath)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleZipItem(item);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition"
+                      >
+                        {zippingPath === item.path ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+                        ) : (
+                          <FileArchive className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+
                     {allowDelete && (
                       <button
                         type="button"
                         title={`Delete ${item.name}`}
-                        disabled={disabled || isDeleting}
+                        disabled={disabled || isDeleting || Boolean(zippingPath)}
                         onClick={(e) => {
                           e.stopPropagation();
                           setItemToDelete(item);
@@ -778,12 +855,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                       </button>
                     )}
 
-                    {isDir ? (
-                      <div className="flex items-center gap-1 text-[10px] font-mono text-slate-500 hover:text-sky-400">
-                        <span className="hidden sm:inline">Open</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </div>
-                    ) : mode === 'picker' || onSelectFile ? (
+                    {!isDir && (mode === 'picker' || onSelectFile) ? (
                       <div
                         className={`w-5 h-5 rounded-full flex items-center justify-center border transition ${
                           isSelected

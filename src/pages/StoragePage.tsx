@@ -158,10 +158,14 @@ export const StoragePage: React.FC = () => {
             <FileExplorer
               mode="manage"
               allowDelete={true}
+              allowZip={true}
               title="Raspberry Pi File Explorer"
-              description="Browse directories, inspect file sizes and timestamps, and manage files on Raspberry Pi"
+              description="Browse directories, compress files/folders into zip archives, inspect file sizes, and manage storage"
               onDeleteSuccess={() => {
                 // Refresh disk metrics in background to reflect freed disk space
+                fetchDiskMetrics();
+              }}
+              onZipSuccess={() => {
                 fetchDiskMetrics();
               }}
             />

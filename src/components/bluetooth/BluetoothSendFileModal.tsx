@@ -154,6 +154,7 @@ export const BluetoothSendFileModal: React.FC<BluetoothSendFileModalProps> = ({
             mode="picker"
             compact={true}
             allowDelete={false}
+            allowZip={false}
             selectedFile={selectedFile}
             onSelectFile={(file) => {
               setSelectedFile(file);

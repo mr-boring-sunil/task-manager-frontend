@@ -41,6 +41,7 @@ vi.mock('../../services/storageService', () => ({
   storageService: {
     browseFiles: vi.fn(),
     deleteFile: vi.fn(),
+    zipFile: vi.fn(),
   },
 }));
 
@@ -52,6 +53,14 @@ describe('FileExplorer Component', () => {
       success: true,
       path: '/home/pi/notes.txt',
       name: 'notes.txt',
+      isDirectory: false,
+    });
+    vi.mocked(storageService.zipFile).mockResolvedValue({
+      success: true,
+      archivePath: '/home/pi/notes.zip',
+      archiveName: 'notes.zip',
+      sourcePath: '/home/pi/notes.txt',
+      size: 512,
       isDirectory: false,
     });
   });
@@ -133,5 +142,51 @@ describe('FileExplorer Component', () => {
       expect(storageService.deleteFile).toHaveBeenCalledWith('/home/pi/notes.txt');
       expect(onDeleteSuccess).toHaveBeenCalledWith('/home/pi/notes.txt');
     });
+  });
+
+  it('does not render "Open >" button or font for directories', async () => {
+    render(<FileExplorer mode="manage" />);
+
+    expect(await screen.findByText('notes.txt')).toBeInTheDocument();
+    // Verify that the "Open" text/button previously on directory rows is removed
+    expect(screen.queryByText(/^Open$/i)).not.toBeInTheDocument();
+  });
+
+  it('renders zip action in manage mode and executes zip compression', async () => {
+    const onZipSuccess = vi.fn();
+
+    render(
+      <FileExplorer
+        mode="manage"
+        allowZip={true}
+        onZipSuccess={onZipSuccess}
+      />
+    );
+
+    expect(await screen.findByText('notes.txt')).toBeInTheDocument();
+
+    // Zip buttons should be present for items
+    const zipBtn = screen.getByTitle('Zip notes.txt');
+    expect(zipBtn).toBeInTheDocument();
+
+    fireEvent.click(zipBtn);
+
+    await waitFor(() => {
+      expect(storageService.zipFile).toHaveBeenCalledWith('/home/pi/notes.txt');
+      expect(onZipSuccess).toHaveBeenCalledWith('/home/pi/notes.zip');
+    });
+  });
+
+  it('does not render zip action in picker mode (allowZip=false)', async () => {
+    render(
+      <FileExplorer
+        mode="picker"
+        allowZip={false}
+      />
+    );
+
+    expect(await screen.findByText('notes.txt')).toBeInTheDocument();
+    expect(screen.queryByTitle('Zip notes.txt')).not.toBeInTheDocument();
+    expect(screen.queryAllByTitle(/Zip /i).length).toBe(0);
   });
 });

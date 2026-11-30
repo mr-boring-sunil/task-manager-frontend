@@ -5,7 +5,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { BrowseFilesResult, DeleteFileResult } from '../types/storage';
+import { BrowseFilesResult, DeleteFileResult, ZipFileResult } from '../types/storage';
 
 export class StorageService {
   /**
@@ -30,6 +30,19 @@ export class StorageService {
         body: JSON.stringify({ path: filePath }),
       }
     );
+    return res.data;
+  }
+
+  /**
+   * Compress (zip) a file or directory on Raspberry Pi
+   * @param filePath Absolute path of the file or folder to zip
+   * @param customName Optional archive name
+   */
+  async zipFile(filePath: string, customName?: string): Promise<ZipFileResult> {
+    const res = await apiClient.post<ZipFileResult>('/api/v1/storage/files/zip', {
+      path: filePath,
+      customName,
+    });
     return res.data;
   }
 }

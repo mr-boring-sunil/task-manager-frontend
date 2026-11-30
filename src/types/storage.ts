@@ -26,3 +26,13 @@ export interface DeleteFileResult {
   name?: string;
   isDirectory?: boolean;
 }
+
+export interface ZipFileResult {
+  success: boolean;
+  archivePath: string;
+  archiveName: string;
+  sourcePath: string;
+  sourceName?: string;
+  size: number;
+  isDirectory?: boolean;
+}
