@@ -230,4 +230,47 @@ describe('FileExplorer Component', () => {
       expect(onUnzipSuccess).toHaveBeenCalledWith('/home/pi/archive');
     });
   });
+
+  it('supports multiSelect picker mode with selection toggle and clear', async () => {
+    const onSelectFiles = vi.fn();
+    const selectedFiles = [mockBrowseResult.items[1]]; // notes.txt selected
+
+    const { rerender } = render(
+      <FileExplorer
+        mode="picker"
+        multiSelect={true}
+        selectedFiles={selectedFiles}
+        onSelectFiles={onSelectFiles}
+      />
+    );
+
+    expect(await screen.findByText('1 file selected')).toBeInTheDocument();
+
+    // Click on photo.png to select it
+    const photoRow = screen.getByText('photo.png');
+    fireEvent.click(photoRow);
+
+    expect(onSelectFiles).toHaveBeenCalledWith([
+      mockBrowseResult.items[1],
+      mockBrowseResult.items[2],
+    ]);
+
+    // Rerender with 2 files selected
+    rerender(
+      <FileExplorer
+        mode="picker"
+        multiSelect={true}
+        selectedFiles={[mockBrowseResult.items[1], mockBrowseResult.items[2]]}
+        onSelectFiles={onSelectFiles}
+      />
+    );
+
+    expect(screen.getByText('2 files selected')).toBeInTheDocument();
+
+    // Click "Clear selection"
+    const clearBtn = screen.getByText('Clear selection');
+    fireEvent.click(clearBtn);
+
+    expect(onSelectFiles).toHaveBeenCalledWith([]);
+  });
 });

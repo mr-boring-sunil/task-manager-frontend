@@ -50,12 +50,18 @@ export type SortField = 'name' | 'size' | 'modifiedAt' | 'type';
 export type SortDirection = 'asc' | 'desc';
 
 export interface FileExplorerProps {
-  /** Mode: 'manage' enables deletion; 'picker' enables single file selection */
+  /** Mode: 'manage' enables deletion; 'picker' enables file selection */
   mode?: FileExplorerMode;
-  /** Currently selected file (in picker mode) */
+  /** Whether multiple files can be selected in picker mode */
+  multiSelect?: boolean;
+  /** Currently selected file (in single-select picker mode) */
   selectedFile?: FileItem | null;
-  /** Callback when user selects or deselects a file */
+  /** Callback when user selects or deselects a file (single-select) */
   onSelectFile?: (file: FileItem | null) => void;
+  /** Currently selected files (in multi-select picker mode) */
+  selectedFiles?: FileItem[];
+  /** Callback when user changes selection of multiple files */
+  onSelectFiles?: (files: FileItem[]) => void;
   /** Initial directory path to load (defaults to home directory) */
   initialPath?: string;
   /** Callback when current directory path changes */
@@ -84,8 +90,11 @@ export interface FileExplorerProps {
 
 export const FileExplorer: React.FC<FileExplorerProps> = ({
   mode = 'manage',
+  multiSelect = false,
   selectedFile = null,
   onSelectFile,
+  selectedFiles = [],
+  onSelectFiles,
   initialPath,
   onPathChange,
   allowDelete: explicitAllowDelete,
@@ -166,19 +175,38 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     loadDirectory(initialPath);
   }, [loadDirectory, initialPath]);
 
+  // Check if item is selected
+  const isItemSelected = useCallback(
+    (item: FileItem) => {
+      if (multiSelect) {
+        return selectedFiles.some((f) => f.path === item.path);
+      }
+      return selectedFile?.path === item.path;
+    },
+    [multiSelect, selectedFiles, selectedFile]
+  );
+
   // Handle clicking an item:
   // - If folder: navigate into it
-  // - If file: select or trigger onSelectFile
+  // - If file: select or trigger onSelectFile / onSelectFiles
   const handleItemClick = (item: FileItem) => {
     if (disabled || isDeleting) return;
 
     if (item.type === 'directory') {
       loadDirectory(item.path);
-    } else if (mode === 'picker' || onSelectFile) {
-      if (selectedFile?.path === item.path) {
-        onSelectFile?.(null);
+    } else if (mode === 'picker' || onSelectFile || onSelectFiles) {
+      if (multiSelect) {
+        const exists = selectedFiles.some((f) => f.path === item.path);
+        const updated = exists
+          ? selectedFiles.filter((f) => f.path !== item.path)
+          : [...selectedFiles, item];
+        onSelectFiles?.(updated);
       } else {
-        onSelectFile?.(item);
+        if (selectedFile?.path === item.path) {
+          onSelectFile?.(null);
+        } else {
+          onSelectFile?.(item);
+        }
       }
       setActionFeedback(null);
     }
@@ -201,6 +229,9 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       // Clear selection if deleted file was selected
       if (selectedFile?.path === itemToDelete.path) {
         onSelectFile?.(null);
+      }
+      if (multiSelect && selectedFiles.some((f) => f.path === itemToDelete.path)) {
+        onSelectFiles?.(selectedFiles.filter((f) => f.path !== itemToDelete.path));
       }
 
       onDeleteSuccess?.(itemToDelete.path);
@@ -776,6 +807,25 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         </div>
       )}
 
+      {/* ── Multi-Select Count & Clear Banner ────────────────────────── */}
+      {multiSelect && selectedFiles.length > 0 && (
+        <div className="px-4 py-2 bg-indigo-500/15 border-b border-indigo-500/30 flex items-center justify-between text-xs font-mono text-indigo-300 shrink-0 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+            <span className="font-semibold text-indigo-200">
+              {selectedFiles.length} file{selectedFiles.length > 1 ? 's' : ''} selected
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSelectFiles?.([])}
+            className="text-xs text-indigo-400 hover:text-indigo-200 underline transition"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
+
       {/* ── File Listing Body ────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto p-4 min-h-[220px]">
         {loading ? (
@@ -824,7 +874,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {processedItems.map((item) => {
               const isDir = item.type === 'directory';
-              const isSelected = selectedFile?.path === item.path;
+              const isSelected = isItemSelected(item);
 
               return (
                 <div
@@ -838,6 +888,13 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                       : 'bg-slate-900/50 hover:bg-slate-800/60 border-slate-800/80 hover:border-slate-700'
                   }`}
                 >
+                  {/* Selection Badge for Grid View */}
+                  {!isDir && isSelected && (
+                    <div className="absolute top-2 left-2 z-20 w-4 h-4 rounded bg-indigo-600 text-white flex items-center justify-center shadow">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </div>
+                  )}
+
                   {/* 3-dotted Action Menu (Storage / Manage mode) */}
                   {(allowZip || allowDelete) && (
                     <div className="absolute top-2 right-2 z-20">
@@ -879,7 +936,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
           <div className="space-y-1">
             {processedItems.map((item) => {
               const isDir = item.type === 'directory';
-              const isSelected = selectedFile?.path === item.path;
+              const isSelected = isItemSelected(item);
 
               return (
                 <div
@@ -937,9 +994,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                   <div className="shrink-0 flex items-center gap-1.5">
                     {(allowZip || allowDelete) && renderItemMenu(item)}
 
-                    {!isDir && (mode === 'picker' || onSelectFile) ? (
+                    {!isDir && (mode === 'picker' || onSelectFile || onSelectFiles) ? (
                       <div
-                        className={`w-5 h-5 rounded-full flex items-center justify-center border transition ${
+                        className={`w-5 h-5 ${
+                          multiSelect ? 'rounded-md' : 'rounded-full'
+                        } flex items-center justify-center border transition ${
                           isSelected
                             ? 'bg-indigo-600 border-indigo-500 text-white'
                             : 'border-slate-700 text-transparent hover:border-slate-600'

@@ -10,6 +10,7 @@ import React, {
   useState,
   useCallback,
   useRef,
+  useEffect,
 } from 'react';
 import {
   BluetoothAdapter,
@@ -18,10 +19,12 @@ import {
   BluetoothFileTransferResult,
   ReceivedBluetoothFile,
   IncomingBluetoothTransfer,
+  QueuedTransfer,
 } from '../types/bluetooth';
 import { bluetoothService } from '../services/bluetoothService';
 import { useAuth } from './AuthContext';
 import { BluetoothIncomingTransferModal } from '../components/bluetooth/BluetoothIncomingTransferModal';
+import { BluetoothTransferWidget } from '../components/bluetooth/BluetoothTransferWidget';
 
 type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
 
@@ -44,6 +47,13 @@ interface BluetoothContextType {
   adapterLoading: boolean;
   adapterError: string | null;
   isScanActive: boolean;
+  transfers: QueuedTransfer[];
+  activeTransfer: QueuedTransfer | null;
+  queueTransfer: (device: { mac: string; name?: string }, file: { path: string; name?: string; size?: number }) => string;
+  queueMultipleTransfers: (device: { mac: string; name?: string }, files: Array<{ path: string; name?: string; size?: number }>) => string[];
+  cancelQueuedTransfer: (id: string) => void;
+  clearCompletedTransfers: () => void;
+  retryTransfer: (id: string) => void;
   fetchAdapterState: () => Promise<void>;
   fetchDevices: () => Promise<void>;
   fetchPairedDevices: () => Promise<void>;
@@ -76,8 +86,213 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [actionState, setActionState] = useState<ActionState | null>(null);
   const [adapterLoading, setAdapterLoading] = useState(false);
   const [adapterError, setAdapterError] = useState<string | null>(null);
+  const [transfers, setTransfers] = useState<QueuedTransfer[]>([]);
   const { isAuthenticated } = useAuth();
   const scanActiveRef = useRef(false);
+  const isProcessingRef = useRef<boolean>(false);
+  const progressIntervalRef = useRef<any>(null);
+
+  const activeTransfer = transfers.find((t) => t.status === 'sending') || null;
+
+  const queueTransfer = useCallback(
+    (
+      device: { mac: string; name?: string },
+      file: { path: string; name?: string; size?: number }
+    ): string => {
+      const fileName = file.name || file.path.split(/[/\\]/).pop() || 'Unknown File';
+      const id = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const newTransfer: QueuedTransfer = {
+        id,
+        mac: device.mac,
+        deviceName: device.name || device.mac,
+        filePath: file.path,
+        fileName,
+        fileSize: file.size || 0,
+        status: 'queued',
+        progress: 0,
+        queuedAt: Date.now(),
+      };
+      setTransfers((prev) => [...prev, newTransfer]);
+      return id;
+    },
+    []
+  );
+
+  const queueMultipleTransfers = useCallback(
+    (
+      device: { mac: string; name?: string },
+      files: Array<{ path: string; name?: string; size?: number }>
+    ): string[] => {
+      const now = Date.now();
+      const newItems: QueuedTransfer[] = files.map((file, idx) => {
+        const fileName = file.name || file.path.split(/[/\\]/).pop() || 'Unknown File';
+        const id = `tx-${now + idx}-${Math.random().toString(36).slice(2, 7)}`;
+        return {
+          id,
+          mac: device.mac,
+          deviceName: device.name || device.mac,
+          filePath: file.path,
+          fileName,
+          fileSize: file.size || 0,
+          status: 'queued',
+          progress: 0,
+          queuedAt: now + idx,
+        };
+      });
+      setTransfers((prev) => [...prev, ...newItems]);
+      return newItems.map((item) => item.id);
+    },
+    []
+  );
+
+  const cancelQueuedTransfer = useCallback((id: string) => {
+    setTransfers((prev) =>
+      prev.map((item) => {
+        if (item.id === id && (item.status === 'queued' || item.status === 'sending')) {
+          return {
+            ...item,
+            status: 'cancelled',
+            completedAt: Date.now(),
+          };
+        }
+        return item;
+      })
+    );
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+      progressIntervalRef.current = null;
+    }
+    isProcessingRef.current = false;
+  }, []);
+
+  const clearCompletedTransfers = useCallback(() => {
+    setTransfers((prev) =>
+      prev.filter((item) => !['completed', 'failed', 'cancelled'].includes(item.status))
+    );
+  }, []);
+
+  const retryTransfer = useCallback((id: string) => {
+    setTransfers((prev) =>
+      prev.map((item) => {
+        if (item.id === id) {
+          return {
+            ...item,
+            status: 'queued',
+            progress: 0,
+            error: undefined,
+            startedAt: undefined,
+            completedAt: undefined,
+          };
+        }
+        return item;
+      })
+    );
+  }, []);
+
+  // Background sequential transfer worker (FIFO - OBEX Push Client)
+  useEffect(() => {
+    const hasSending = transfers.some((t) => t.status === 'sending');
+    if (hasSending || isProcessingRef.current) {
+      return;
+    }
+
+    const nextItem = transfers.find((t) => t.status === 'queued');
+    if (!nextItem) {
+      return;
+    }
+
+    isProcessingRef.current = true;
+
+    // 1. Mark status as 'sending'
+    setTransfers((prev) =>
+      prev.map((t) =>
+        t.id === nextItem.id
+          ? { ...t, status: 'sending', startedAt: Date.now(), progress: 10 }
+          : t
+      )
+    );
+
+    // 2. Simulated progress ticker (10% -> 90%)
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+    }
+    progressIntervalRef.current = setInterval(() => {
+      setTransfers((prev) =>
+        prev.map((t) => {
+          if (t.id === nextItem.id && t.status === 'sending') {
+            const inc = Math.max(1, (90 - t.progress) * 0.12);
+            return { ...t, progress: Math.min(92, t.progress + inc) };
+          }
+          return t;
+        })
+      );
+    }, 600);
+
+    // 3. Send file via bluetoothService
+    bluetoothService
+      .sendFile(nextItem.mac, nextItem.filePath)
+      .then((res) => {
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+          progressIntervalRef.current = null;
+        }
+
+        setTransfers((prev) =>
+          prev.map((t) => {
+            if (t.id === nextItem.id) {
+              if (t.status === 'cancelled') return t;
+              if (res.success) {
+                return {
+                  ...t,
+                  status: 'completed',
+                  progress: 100,
+                  bytesTransferred: res.bytesTransferred ?? t.fileSize,
+                  completedAt: Date.now(),
+                };
+              } else {
+                return {
+                  ...t,
+                  status: 'failed',
+                  progress: 0,
+                  error: res.error || 'Bluetooth transfer failed',
+                  completedAt: Date.now(),
+                };
+              }
+            }
+            return t;
+          })
+        );
+      })
+      .catch((err: any) => {
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+          progressIntervalRef.current = null;
+        }
+
+        setTransfers((prev) =>
+          prev.map((t) => {
+            if (t.id === nextItem.id) {
+              if (t.status === 'cancelled') return t;
+              return {
+                ...t,
+                status: 'failed',
+                progress: 0,
+                error: err.message || 'Bluetooth transfer error',
+                completedAt: Date.now(),
+              };
+            }
+            return t;
+          })
+        );
+      })
+      .finally(() => {
+        // Allow brief interval for OBEX teardown before next transfer
+        setTimeout(() => {
+          isProcessingRef.current = false;
+          setTransfers((prev) => [...prev]);
+        }, 800);
+      });
+  }, [transfers]);
 
   const fetchAdapterState = useCallback(async () => {
     setAdapterLoading(true);
@@ -248,6 +463,13 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         adapterLoading,
         adapterError,
         isScanActive: scanStatus === 'scanning',
+        transfers,
+        activeTransfer,
+        queueTransfer,
+        queueMultipleTransfers,
+        cancelQueuedTransfer,
+        clearCompletedTransfers,
+        retryTransfer,
         fetchAdapterState,
         fetchDevices,
         fetchPairedDevices,
@@ -268,6 +490,7 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     >
       {children}
       {isAuthenticated && <BluetoothIncomingTransferModal />}
+      {isAuthenticated && <BluetoothTransferWidget />}
     </BluetoothContext.Provider>
   );
 };

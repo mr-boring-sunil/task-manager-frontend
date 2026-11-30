@@ -43,6 +43,24 @@ export interface BluetoothFileTransferResult {
   error?: string;
 }
 
+export type TransferStatus = 'queued' | 'sending' | 'completed' | 'failed' | 'cancelled';
+
+export interface QueuedTransfer {
+  id: string;
+  mac: string;
+  deviceName: string;
+  filePath: string;
+  fileName: string;
+  fileSize: number;
+  status: TransferStatus;
+  progress: number;
+  bytesTransferred?: number;
+  error?: string;
+  queuedAt: number;
+  startedAt?: number;
+  completedAt?: number;
+}
+
 export interface ReceivedBluetoothFile {
   name: string;
   path: string;
