@@ -5,7 +5,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { BrowseFilesResult, DeleteFileResult, ZipFileResult } from '../types/storage';
+import { BrowseFilesResult, DeleteFileResult, ZipFileResult, UnzipFileResult } from '../types/storage';
 
 export class StorageService {
   /**
@@ -42,6 +42,19 @@ export class StorageService {
     const res = await apiClient.post<ZipFileResult>('/api/v1/storage/files/zip', {
       path: filePath,
       customName,
+    });
+    return res.data;
+  }
+
+  /**
+   * Extract (unzip) a .zip archive on Raspberry Pi
+   * @param filePath Absolute path of the zip archive
+   * @param destination Optional destination directory
+   */
+  async unzipFile(filePath: string, destination?: string): Promise<UnzipFileResult> {
+    const res = await apiClient.post<UnzipFileResult>('/api/v1/storage/files/unzip', {
+      path: filePath,
+      destination,
     });
     return res.data;
   }

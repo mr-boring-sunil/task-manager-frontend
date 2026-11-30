@@ -36,3 +36,12 @@ export interface ZipFileResult {
   size: number;
   isDirectory?: boolean;
 }
+
+export interface UnzipFileResult {
+  success: boolean;
+  archivePath: string;
+  archiveName: string;
+  extractedTo: string;
+  folderName: string;
+  entryCount: number;
+}

@@ -160,7 +160,7 @@ export const StoragePage: React.FC = () => {
               allowDelete={true}
               allowZip={true}
               title="Raspberry Pi File Explorer"
-              description="Browse directories, compress files/folders into zip archives, inspect file sizes, and manage storage"
+              description="Browse directories, compress files/folders into zip archives, extract archives, and manage storage"
               onDeleteSuccess={() => {
                 // Refresh disk metrics in background to reflect freed disk space
                 fetchDiskMetrics();
@@ -169,39 +169,6 @@ export const StoragePage: React.FC = () => {
                 fetchDiskMetrics();
               }}
             />
-          </div>
-
-          {/* Filesystem Table */}
-          <div className="card-base p-5">
-            <h3 className="text-sm font-semibold text-slate-200 mb-4">Filesystem Details</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                    <th className="py-2.5 px-3">Device</th>
-                    <th className="py-2.5 px-3">Mount Point</th>
-                    <th className="py-2.5 px-3 text-right">Total Capacity</th>
-                    <th className="py-2.5 px-3 text-right">Used Space</th>
-                    <th className="py-2.5 px-3 text-right">Available Space</th>
-                    <th className="py-2.5 px-3 text-right">Utilization</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filesystems.map((fs, idx) => (
-                    <tr key={idx} className="border-b border-slate-800/60 hover:bg-slate-850/50">
-                      <td className="py-3 px-3 font-semibold text-slate-200">{fs.filesystem}</td>
-                      <td className="py-3 px-3 text-slate-300">{fs.mountPoint}</td>
-                      <td className="py-3 px-3 text-right text-slate-300">{formatBytes(fs.totalCapacity)}</td>
-                      <td className="py-3 px-3 text-right text-slate-300">{formatBytes(fs.usedCapacity)}</td>
-                      <td className="py-3 px-3 text-right text-slate-300">{formatBytes(fs.availableCapacity)}</td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-100">
-                        {formatPercentage(fs.utilizationPercentage)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
         </div>
       )}

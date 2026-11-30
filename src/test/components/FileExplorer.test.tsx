@@ -33,8 +33,16 @@ const mockBrowseResult: BrowseFilesResult = {
       extension: 'png',
       modifiedAt: '2026-11-22T14:00:00.000Z',
     },
+    {
+      name: 'archive.zip',
+      path: '/home/pi/archive.zip',
+      type: 'file',
+      size: 4096,
+      extension: 'zip',
+      modifiedAt: '2026-11-23T16:00:00.000Z',
+    },
   ],
-  count: 3,
+  count: 4,
 };
 
 vi.mock('../../services/storageService', () => ({
@@ -42,6 +50,7 @@ vi.mock('../../services/storageService', () => ({
     browseFiles: vi.fn(),
     deleteFile: vi.fn(),
     zipFile: vi.fn(),
+    unzipFile: vi.fn(),
   },
 }));
 
@@ -63,19 +72,27 @@ describe('FileExplorer Component', () => {
       size: 512,
       isDirectory: false,
     });
+    vi.mocked(storageService.unzipFile).mockResolvedValue({
+      success: true,
+      archivePath: '/home/pi/archive.zip',
+      archiveName: 'archive.zip',
+      extractedTo: '/home/pi/archive',
+      folderName: 'archive',
+      entryCount: 5,
+    });
   });
 
-  it('renders directory contents and items in manage mode with delete action', async () => {
+  it('renders directory contents and items in manage mode with 3-dot options menu', async () => {
     render(<FileExplorer mode="manage" title="Storage File Explorer" />);
 
     expect(await screen.findByText('notes.txt')).toBeInTheDocument();
     expect(screen.getByText('photo.png')).toBeInTheDocument();
 
-    const deleteButtons = screen.getAllByTitle(/Delete /i);
-    expect(deleteButtons.length).toBe(3);
+    const optionsButtons = screen.getAllByTitle(/Options for /i);
+    expect(optionsButtons.length).toBe(4);
   });
 
-  it('renders in picker mode and selects a file on click', async () => {
+  it('renders in picker mode and selects a file on click without 3-dot menu', async () => {
     const onSelectFile = vi.fn();
     render(
       <FileExplorer
@@ -88,8 +105,8 @@ describe('FileExplorer Component', () => {
 
     expect(await screen.findByText('notes.txt')).toBeInTheDocument();
 
-    // In picker mode with allowDelete=false, delete buttons should not exist
-    expect(screen.queryAllByTitle(/Delete /i).length).toBe(0);
+    // In picker mode with allowDelete=false, options 3-dot menus should not exist
+    expect(screen.queryAllByTitle(/Options for /i).length).toBe(0);
 
     // Clicking file triggers onSelectFile with item
     fireEvent.click(screen.getByText('notes.txt'));
@@ -113,7 +130,7 @@ describe('FileExplorer Component', () => {
     expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
   });
 
-  it('opens confirmation modal and executes deletion when confirmed', async () => {
+  it('opens 3-dot menu and executes deletion when confirmed', async () => {
     const onDeleteSuccess = vi.fn();
 
     render(
@@ -126,9 +143,13 @@ describe('FileExplorer Component', () => {
 
     expect(await screen.findByText('notes.txt')).toBeInTheDocument();
 
-    // Click delete on notes.txt
-    const deleteBtn = screen.getByTitle('Delete notes.txt');
-    fireEvent.click(deleteBtn);
+    // Click 3-dot options menu for notes.txt
+    const optionsBtn = screen.getByTitle('Options for notes.txt');
+    fireEvent.click(optionsBtn);
+
+    // Menu should show "Delete File"
+    const deleteOption = screen.getByText('Delete File');
+    fireEvent.click(deleteOption);
 
     // Confirm dialog should appear
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -148,11 +169,10 @@ describe('FileExplorer Component', () => {
     render(<FileExplorer mode="manage" />);
 
     expect(await screen.findByText('notes.txt')).toBeInTheDocument();
-    // Verify that the "Open" text/button previously on directory rows is removed
     expect(screen.queryByText(/^Open$/i)).not.toBeInTheDocument();
   });
 
-  it('renders zip action in manage mode and executes zip compression', async () => {
+  it('allows zipping uncompressed files via 3-dot menu', async () => {
     const onZipSuccess = vi.fn();
 
     render(
@@ -165,11 +185,15 @@ describe('FileExplorer Component', () => {
 
     expect(await screen.findByText('notes.txt')).toBeInTheDocument();
 
-    // Zip buttons should be present for items
-    const zipBtn = screen.getByTitle('Zip notes.txt');
-    expect(zipBtn).toBeInTheDocument();
+    // Click 3-dot menu on uncompressed file
+    const optionsBtn = screen.getByTitle('Options for notes.txt');
+    fireEvent.click(optionsBtn);
 
-    fireEvent.click(zipBtn);
+    // "Compress to ZIP" should be present
+    const zipOption = screen.getByText('Compress to ZIP');
+    expect(zipOption).toBeInTheDocument();
+
+    fireEvent.click(zipOption);
 
     await waitFor(() => {
       expect(storageService.zipFile).toHaveBeenCalledWith('/home/pi/notes.txt');
@@ -177,16 +201,33 @@ describe('FileExplorer Component', () => {
     });
   });
 
-  it('does not render zip action in picker mode (allowZip=false)', async () => {
+  it('for already zipped files, 3-dot menu shows "Extract (Unzip)" and hides "Compress to ZIP"', async () => {
+    const onUnzipSuccess = vi.fn();
+
     render(
       <FileExplorer
-        mode="picker"
-        allowZip={false}
+        mode="manage"
+        allowZip={true}
+        onUnzipSuccess={onUnzipSuccess}
       />
     );
 
-    expect(await screen.findByText('notes.txt')).toBeInTheDocument();
-    expect(screen.queryByTitle('Zip notes.txt')).not.toBeInTheDocument();
-    expect(screen.queryAllByTitle(/Zip /i).length).toBe(0);
+    expect(await screen.findByText('archive.zip')).toBeInTheDocument();
+
+    // Click 3-dot menu on already zipped file
+    const optionsBtn = screen.getByTitle('Options for archive.zip');
+    fireEvent.click(optionsBtn);
+
+    // Extract should be present, Compress should NOT be present
+    expect(screen.getByText('Extract (Unzip)')).toBeInTheDocument();
+    expect(screen.queryByText('Compress to ZIP')).not.toBeInTheDocument();
+
+    // Click Extract (Unzip)
+    fireEvent.click(screen.getByText('Extract (Unzip)'));
+
+    await waitFor(() => {
+      expect(storageService.unzipFile).toHaveBeenCalledWith('/home/pi/archive.zip');
+      expect(onUnzipSuccess).toHaveBeenCalledWith('/home/pi/archive');
+    });
   });
 });

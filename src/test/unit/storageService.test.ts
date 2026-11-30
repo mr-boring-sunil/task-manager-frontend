@@ -89,4 +89,30 @@ describe('StorageService Unit Tests', () => {
     expect(res.archiveName).toBe('report.zip');
     expect(res.size).toBe(512);
   });
+
+  it('unzipFile issues POST /api/v1/storage/files/unzip with target path and destination', async () => {
+    const mockUnzipResult = {
+      success: true,
+      archivePath: '/home/pi/Downloads/game.zip',
+      archiveName: 'game.zip',
+      extractedTo: '/home/pi/Downloads/game',
+      folderName: 'game',
+      entryCount: 12,
+    };
+
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      success: true,
+      data: mockUnzipResult,
+    } as any);
+
+    const res = await storageService.unzipFile('/home/pi/Downloads/game.zip', '/home/pi/Downloads/game');
+
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/storage/files/unzip', {
+      path: '/home/pi/Downloads/game.zip',
+      destination: '/home/pi/Downloads/game',
+    });
+    expect(res.success).toBe(true);
+    expect(res.folderName).toBe('game');
+    expect(res.entryCount).toBe(12);
+  });
 });
