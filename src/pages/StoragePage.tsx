@@ -8,8 +8,12 @@ import { DiskMetric } from '../types/metrics';
 import { formatBytes } from '../utils/formatBytes';
 import { formatPercentage } from '../utils/formatPercentage';
 import { FileExplorer } from '../components/explorer/FileExplorer';
+import { useAuth } from '../context/AuthContext';
 
 export const StoragePage: React.FC = () => {
+  const { hasPermission } = useAuth();
+  const canDelete = hasPermission('storage.delete');
+  const canWrite = hasPermission('storage.write');
   const [filesystems, setFilesystems] = useState<DiskMetric[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,8 +161,8 @@ export const StoragePage: React.FC = () => {
           <div className="space-y-2">
             <FileExplorer
               mode="manage"
-              allowDelete={true}
-              allowZip={true}
+              allowDelete={canDelete}
+              allowZip={canWrite}
               title="Raspberry Pi File Explorer"
               description="Browse directories, compress files/folders into zip archives, extract archives, and manage storage"
               onDeleteSuccess={() => {

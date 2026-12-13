@@ -4,6 +4,11 @@ import { formatDuration } from '../../utils/formatDuration';
 import { formatPercentage } from '../../utils/formatPercentage';
 import { getProcessStateConfig } from '../../utils/processState';
 import { mapBackendError } from '../../utils/errorMapper';
+import {
+  convertTemperature,
+  formatTemperature,
+  getTemperatureUnitSymbol,
+} from '../../utils/formatTemperature';
 
 describe('Frontend Utility Functions', () => {
   describe('formatBytes', () => {
@@ -69,6 +74,22 @@ describe('Frontend Utility Functions', () => {
       expect(mapBackendError('COMMAND_NOT_ALLOWED')).toContain('allowlist');
       expect(mapBackendError('INVALID_PRIORITY')).toContain('between -20');
       expect(mapBackendError('UNKNOWN_CODE', 'Custom')).toBe('Custom');
+    });
+  });
+
+  describe('formatTemperature', () => {
+    it('converts and formats Celsius and Fahrenheit consistently', () => {
+      expect(convertTemperature(0, 'celsius')).toBe(0);
+      expect(convertTemperature(0, 'fahrenheit')).toBe(32);
+      expect(convertTemperature(65, 'fahrenheit')).toBe(149);
+      expect(convertTemperature(80, 'fahrenheit')).toBe(176);
+
+      expect(getTemperatureUnitSymbol('celsius')).toBe('°C');
+      expect(getTemperatureUnitSymbol('fahrenheit')).toBe('°F');
+
+      expect(formatTemperature(50, 'celsius')).toBe('50.0 °C');
+      expect(formatTemperature(50, 'fahrenheit')).toBe('122.0 °F');
+      expect(formatTemperature(null, 'fahrenheit')).toBe('N/A');
     });
   });
 });

@@ -28,8 +28,7 @@ export const ProcessRow: React.FC<ProcessRowProps> = ({
   isLoading = false,
 }) => {
   const isUnknown = process.state.toLowerCase() === 'unknown';
-  const isCompact = typeof window !== 'undefined' && localStorage.getItem('rpi_taskmgr_table_density') === 'compact';
-  const cellClass = isCompact ? 'px-4 py-1.5 text-xs whitespace-nowrap' : 'table-body-cell';
+  const cellClass = 'table-body-cell';
 
   return (
     <tr

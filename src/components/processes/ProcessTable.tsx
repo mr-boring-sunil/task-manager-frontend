@@ -36,10 +36,8 @@ export const ProcessTable: React.FC<ProcessTableProps> = ({
   onTerminate,
   isLoading = false,
 }) => {
-  const isCompact = typeof window !== 'undefined' && localStorage.getItem('rpi_taskmgr_table_density') === 'compact';
-  const baseHeaderClass = isCompact
-    ? 'px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider select-none'
-    : 'px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider select-none';
+  const baseHeaderClass =
+    'px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider select-none';
 
   const renderSortIcon = (field: string) => {
     if (sortBy !== field) {

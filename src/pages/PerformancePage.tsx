@@ -16,6 +16,7 @@ import { LoadingState } from '../components/common/LoadingState';
 import { ErrorState } from '../components/common/ErrorState';
 import { metricsService } from '../services/metricsService';
 import { useMetrics } from '../context/MetricsContext';
+import { useTemperatureUnit } from '../context/BackendContext';
 import {
   CpuMetrics,
   MemoryMetrics,
@@ -25,6 +26,11 @@ import {
 } from '../types/metrics';
 import { formatBytes, formatRate } from '../utils/formatBytes';
 import { formatPercentage } from '../utils/formatPercentage';
+import {
+  convertTemperature,
+  formatTemperature,
+  getTemperatureUnitSymbol,
+} from '../utils/formatTemperature';
 
 type PerformanceTab = 'cpu' | 'memory' | 'disk' | 'network' | 'temperature';
 
@@ -33,6 +39,8 @@ export const PerformancePage: React.FC = () => {
   const currentTab = (searchParams.get('tab') as PerformanceTab) || 'cpu';
 
   const { history } = useMetrics();
+  const tempUnit = useTemperatureUnit();
+  const tempSymbol = getTemperatureUnitSymbol(tempUnit);
 
   const [activeTab, setActiveTab] = useState<PerformanceTab>(currentTab);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -434,13 +442,18 @@ export const PerformancePage: React.FC = () => {
                     <div>
                       <span className="text-[10px] font-mono uppercase text-slate-500">Core Temp</span>
                       <div className="text-3xl font-bold font-mono text-amber-400 mt-1">
-                        {temperature.celsius.toFixed(1)} °C
+                        {formatTemperature(temperature.celsius, tempUnit)}
                       </div>
                     </div>
                     <div className="text-right text-xs font-mono text-slate-400 space-y-1">
-                      <div>Normal: &lt; 65.0 °C</div>
-                      <div>Warm: 65.0 - 79.9 °C</div>
-                      <div className="text-rose-400 font-bold">Throttling: &ge; 80.0 °C</div>
+                      <div>Normal: &lt; {formatTemperature(65, tempUnit)}</div>
+                      <div>
+                        Warm: {convertTemperature(65, tempUnit).toFixed(1)} -{' '}
+                        {convertTemperature(79.9, tempUnit).toFixed(1)} {tempSymbol}
+                      </div>
+                      <div className="text-rose-400 font-bold">
+                        Throttling: &ge; {formatTemperature(80, tempUnit)}
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -462,6 +475,7 @@ export const PerformancePage: React.FC = () => {
                 <TemperatureChart
                   data={history}
                   isAvailable={temperature?.status === 'available'}
+                  unit={tempUnit}
                   height={240}
                 />
               </div>

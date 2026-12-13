@@ -5,7 +5,6 @@ import { SettingsPage } from '../../pages/SettingsPage';
 import { BackendProvider } from '../../context/BackendContext';
 import { MetricsProvider } from '../../context/MetricsContext';
 import { AuthProvider } from '../../context/AuthContext';
-import { ThemeProvider } from '../../context/ThemeContext';
 
 const renderSettingsPage = () => {
   return render(
@@ -13,9 +12,7 @@ const renderSettingsPage = () => {
       <BackendProvider>
         <MetricsProvider>
           <AuthProvider>
-            <ThemeProvider>
-              <SettingsPage />
-            </ThemeProvider>
+            <SettingsPage />
           </AuthProvider>
         </MetricsProvider>
       </BackendProvider>
@@ -38,7 +35,7 @@ describe('SettingsPage Component', () => {
     // Verify essential sections
     expect(screen.getByText('Host Connection')).toBeInTheDocument();
     expect(screen.getByText('User Account')).toBeInTheDocument();
-    expect(screen.getByText('Interface Appearance')).toBeInTheDocument();
+    expect(screen.queryByText('Interface Appearance')).not.toBeInTheDocument();
     expect(screen.getByText('Monitoring & Telemetry')).toBeInTheDocument();
     expect(screen.getByText('Process Safeguards & Filtering')).toBeInTheDocument();
     expect(screen.getByText('System Information')).toBeInTheDocument();
@@ -71,16 +68,11 @@ describe('SettingsPage Component', () => {
     const fahrenheitBtn = screen.getByText('Fahrenheit (°F)');
     fireEvent.click(fahrenheitBtn);
     expect(localStorage.getItem('rpi_taskmgr_temp_unit')).toBe('fahrenheit');
-
-    // Find the buttons for table density
-    const compactBtn = screen.getByText('Compact View');
-    fireEvent.click(compactBtn);
-    expect(localStorage.getItem('rpi_taskmgr_table_density')).toBe('compact');
   });
 
   it('resets all preferences to default when Reset Defaults is clicked', () => {
     localStorage.setItem('rpi_taskmgr_temp_unit', 'fahrenheit');
-    localStorage.setItem('rpi_taskmgr_table_density', 'compact');
+    localStorage.setItem('rpi_taskmgr_default_sort', 'memory');
 
     renderSettingsPage();
 
@@ -89,6 +81,6 @@ describe('SettingsPage Component', () => {
 
     expect(screen.getByText(/All dashboard preferences restored to factory defaults/i)).toBeInTheDocument();
     expect(localStorage.getItem('rpi_taskmgr_temp_unit')).toBeNull();
-    expect(localStorage.getItem('rpi_taskmgr_table_density')).toBeNull();
+    expect(localStorage.getItem('rpi_taskmgr_default_sort')).toBeNull();
   });
 });

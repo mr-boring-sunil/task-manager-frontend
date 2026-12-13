@@ -3,6 +3,12 @@ import { apiClient } from '../services/apiClient';
 import { healthService, HealthResponse } from '../services/healthService';
 import { streamManager } from '../services/streamService';
 import { StreamStatus } from '../types/stream';
+import { useAuth } from './AuthContext';
+import {
+  TemperatureUnit,
+  TEMP_UNIT_KEY,
+  getStoredTemperatureUnit,
+} from '../utils/formatTemperature';
 
 export interface SystemAlert {
   id: string;
@@ -29,6 +35,9 @@ interface BackendContextType {
   dismissAlert: (id: string) => void;
   historyWindowSeconds: number;
   setHistoryWindowSeconds: (seconds: number) => void;
+  tempUnit: TemperatureUnit;
+  setTempUnit: (unit: TemperatureUnit) => void;
+  resetTempUnit: () => void;
 }
 
 const BackendContext = createContext<BackendContextType | undefined>(undefined);
@@ -36,6 +45,7 @@ const BackendContext = createContext<BackendContextType | undefined>(undefined);
 const HISTORY_WINDOW_KEY = 'rpi_taskmgr_history_window';
 
 export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated } = useAuth();
   const [baseUrl, setBaseUrlState] = useState<string>(() => apiClient.getBaseUrl());
   const [token, setTokenState] = useState<string | null>(() => apiClient.getAuthCredentials().token);
   const [authType, setAuthTypeState] = useState<'apiKey' | 'bearer'>(() => apiClient.getAuthCredentials().authType);
@@ -66,6 +76,32 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const [tempUnit, setTempUnitState] = useState<TemperatureUnit>(() => getStoredTemperatureUnit());
+
+  const setTempUnit = (unit: TemperatureUnit) => {
+    setTempUnitState(unit);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(TEMP_UNIT_KEY, unit);
+    }
+  };
+
+  const resetTempUnit = () => {
+    setTempUnitState('celsius');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(TEMP_UNIT_KEY);
+    }
+  };
+
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === TEMP_UNIT_KEY) {
+        setTempUnitState(getStoredTemperatureUnit());
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
   const setBaseUrl = (url: string) => {
     apiClient.setBaseUrl(url);
     setBaseUrlState(apiClient.getBaseUrl());
@@ -92,12 +128,16 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setLastConnected(new Date());
       setLastError(null);
 
-      // Also retrieve stream stats
-      try {
-        const streams = await healthService.getStreamStatus();
-        setStreamStatus(streams);
-      } catch {
-        // Stream status is non-fatal
+      // Retrieve stream stats only when authenticated
+      if (isAuthenticated) {
+        try {
+          const streams = await healthService.getStreamStatus();
+          setStreamStatus(streams);
+        } catch {
+          // Stream status is non-fatal
+        }
+      } else {
+        setStreamStatus(null);
       }
 
       setIsCheckingHealth(false);
@@ -108,7 +148,7 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setIsCheckingHealth(false);
       return false;
     }
-  }, []);
+  }, [isAuthenticated]);
 
   // Periodic health check every 15 seconds
   useEffect(() => {
@@ -139,6 +179,9 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dismissAlert,
         historyWindowSeconds,
         setHistoryWindowSeconds,
+        tempUnit,
+        setTempUnit,
+        resetTempUnit,
       }}
     >
       {children}
@@ -152,4 +195,13 @@ export function useBackend(): BackendContextType {
     throw new Error('useBackend must be used within BackendProvider');
   }
   return ctx;
+}
+
+/**
+ * Safe temperature unit selector that reacts to BackendContext when mounted inside it,
+ * and falls back to localStorage for isolated component rendering/tests.
+ */
+export function useTemperatureUnit(): TemperatureUnit {
+  const ctx = useContext(BackendContext);
+  return ctx ? ctx.tempUnit : getStoredTemperatureUnit();
 }

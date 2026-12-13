@@ -4,7 +4,9 @@ import { StreamConnectionState } from '../types/stream';
 import { streamManager } from '../services/streamService';
 import { metricsService } from '../services/metricsService';
 import { formatTimeOnly } from '../utils/formatDate';
+import { formatTemperature } from '../utils/formatTemperature';
 import { useBackend } from './BackendContext';
+import { useAuth } from './AuthContext';
 
 export interface MetricAlert {
   id: string;
@@ -28,7 +30,8 @@ interface MetricsContextType {
 const MetricsContext = createContext<MetricsContextType | undefined>(undefined);
 
 export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isOnline, historyWindowSeconds } = useBackend();
+  const { isOnline, historyWindowSeconds, tempUnit } = useBackend();
+  const { isAuthenticated } = useAuth();
   const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
   const [history, setHistory] = useState<PerformanceSample[]>([]);
   const [streamState, setStreamState] = useState<StreamConnectionState>('disconnected');
@@ -64,8 +67,18 @@ export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setHistory(updated);
   };
 
-  // Subscribe to SSE metrics stream
+  // Subscribe to SSE metrics stream only when authenticated
   useEffect(() => {
+    if (!isAuthenticated) {
+      setMetrics(null);
+      setHistory([]);
+      setStreamState('disconnected');
+      setLastUpdated(null);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
     const subId = 'global-metrics-context';
 
     const unsubscribe = streamManager.subscribe<OverviewMetrics>(
@@ -88,10 +101,12 @@ export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       unsubscribe();
     };
-  }, [historyWindowSeconds]);
+  }, [isAuthenticated, historyWindowSeconds]);
 
   // Initial load via REST fallback in case SSE takes a moment
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     let isMounted = true;
     metricsService
       .getOverview()
@@ -107,7 +122,7 @@ export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const refreshMetrics = async () => {
     try {
@@ -169,7 +184,7 @@ export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           id: 'high-temp',
           level: 'danger',
           title: 'Thermal Throttling Alert',
-          message: `CPU temperature is ${metrics.cpuTemperature.toFixed(1)}°C. Raspberry Pi may throttle clock speed.`,
+          message: `CPU temperature is ${formatTemperature(metrics.cpuTemperature, tempUnit)}. Raspberry Pi may throttle clock speed.`,
           timestamp: now,
         });
       }
@@ -186,7 +201,7 @@ export const MetricsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     return list.filter((a) => !dismissedAlertIds.has(a.id));
-  }, [isOnline, metrics, dismissedAlertIds]);
+  }, [isOnline, metrics, dismissedAlertIds, tempUnit]);
 
   const dismissAlert = (id: string) => {
     setDismissedAlertIds((prev) => new Set(prev).add(id));

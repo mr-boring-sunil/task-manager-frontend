@@ -9,18 +9,30 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { PerformanceSample } from '../../types/metrics';
+import { useTemperatureUnit } from '../../context/BackendContext';
+import {
+  TemperatureUnit,
+  convertTemperature,
+  getTemperatureUnitSymbol,
+} from '../../utils/formatTemperature';
 
 interface TemperatureChartProps {
   data: PerformanceSample[];
   isAvailable: boolean;
   height?: number;
+  unit?: TemperatureUnit;
 }
 
 export const TemperatureChart: React.FC<TemperatureChartProps> = ({
   data,
   isAvailable,
   height = 220,
+  unit,
 }) => {
+  const storedUnit = useTemperatureUnit();
+  const activeUnit = unit ?? storedUnit;
+  const unitSymbol = getTemperatureUnitSymbol(activeUnit);
+
   if (!isAvailable) {
     return (
       <div
@@ -37,10 +49,13 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
     );
   }
 
-  // Filter out any samples where temperature is missing or null
-  const validData = data.filter(
-    (d) => typeof d.temperature === 'number' && !isNaN(d.temperature)
-  );
+  // Filter out any samples where temperature is missing or null and convert to active unit
+  const validData = data
+    .filter((d) => typeof d.temperature === 'number' && !isNaN(d.temperature))
+    .map((d) => ({
+      ...d,
+      displayTemperature: convertTemperature(d.temperature as number, activeUnit),
+    }));
 
   if (validData.length === 0) {
     return (
@@ -52,6 +67,11 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
       </div>
     );
   }
+
+  const yDomain: [number, number] = [
+    Math.round(convertTemperature(30, activeUnit)),
+    Math.round(convertTemperature(85, activeUnit)),
+  ];
 
   return (
     <div className="w-full" style={{ height }}>
@@ -65,10 +85,10 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
             tickLine={false}
           />
           <YAxis
-            domain={[30, 85]}
+            domain={yDomain}
             stroke="#64748b"
             tick={{ fontSize: 10, fontFamily: 'monospace' }}
-            tickFormatter={(v) => `${v}°C`}
+            tickFormatter={(v) => `${v}${unitSymbol}`}
             tickLine={false}
           />
           <Tooltip
@@ -79,12 +99,12 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
               fontSize: '12px',
               fontFamily: 'monospace',
             }}
-            formatter={(val: any) => [`${Number(val).toFixed(1)} °C`, 'CPU Core Temp']}
+            formatter={(val: any) => [`${Number(val).toFixed(1)} ${unitSymbol}`, 'CPU Core Temp']}
             labelFormatter={(label) => `Time: ${label}`}
           />
           <Line
             type="monotone"
-            dataKey="temperature"
+            dataKey="displayTemperature"
             stroke="#f59e0b"
             strokeWidth={2}
             dot={false}

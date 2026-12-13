@@ -44,12 +44,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const role = user?.role || null;
 
   const selectDevice = useCallback((device: DiscoveredDevice) => {
+    streamManager.disconnectAll();
+    apiClient.setCsrfToken(null);
+    apiClient.setAuthCredentials(null);
     deviceDiscoveryService.setSelectedDevice(device);
     setSelectedDeviceState(device);
     apiClient.setBaseUrl(device.url);
+    setUser(null);
+    setIsAuthenticated(false);
   }, []);
 
   const clearDevice = useCallback(() => {
+    streamManager.disconnectAll();
+    apiClient.setCsrfToken(null);
+    apiClient.setAuthCredentials(null);
     deviceDiscoveryService.clearSelectedDevice();
     setSelectedDeviceState(null);
     setUser(null);

@@ -9,21 +9,6 @@ class ResizeObserverMock {
 
 window.ResizeObserver = ResizeObserverMock;
 
-// Mock matchMedia for ThemeContext
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  }),
-});
-
 // Mock EventSource for tests
 class EventSourceMock {
   url: string;

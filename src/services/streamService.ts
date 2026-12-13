@@ -88,13 +88,36 @@ export class StreamManager {
     this.setChannelState(channel, 'connecting');
 
     const baseUrl = apiClient.getBaseUrl();
-    const { token, authType } = apiClient.getAuthCredentials();
-    const tokenParam = token
-      ? authType === 'apiKey'
-        ? `&apiKey=${encodeURIComponent(token)}`
-        : `&token=${encodeURIComponent(token)}`
-      : '';
-    const url = `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}${tokenParam}`;
+    const { token } = apiClient.getAuthCredentials();
+
+    // If a bearer/session credential is held in memory (e.g. cross-origin HTTP),
+    // exchange it for a short-lived, single-use stream ticket so long-lived tokens never appear in URLs.
+    if (token) {
+      apiClient
+        .post<{ ticket: string }>('/api/v1/auth/stream-ticket')
+        .then((res) => {
+          if (ch.subscribers.size === 0 || ch.eventSource) return;
+          const ticket = res?.data?.ticket;
+          const url = ticket
+            ? `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}&ticket=${encodeURIComponent(ticket)}`
+            : `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}`;
+          this.openEventSource(channel, url);
+        })
+        .catch((err) => {
+          if (ch.subscribers.size > 0) {
+            this.handleError(channel, err);
+          }
+        });
+      return;
+    }
+
+    const url = `${baseUrl}/api/v1/stream/${channel}?interval=${ch.intervalMs}`;
+    this.openEventSource(channel, url);
+  }
+
+  private openEventSource(channel: StreamChannel, url: string): void {
+    const ch = this.channels[channel];
+    if (ch.eventSource || ch.subscribers.size === 0) return;
 
     try {
       const es = new EventSource(url, { withCredentials: true });

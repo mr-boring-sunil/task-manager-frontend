@@ -32,16 +32,30 @@ export class AuthService {
    * Validate current session status
    */
   async validateSession(): Promise<SessionResult> {
-    const res = await apiClient.get<SessionResult>('/api/v1/auth/session');
+    try {
+      const res = await apiClient.get<SessionResult>('/api/v1/auth/session');
 
-    if (res.data?.csrfToken) {
-      apiClient.setCsrfToken(res.data.csrfToken);
+      if (res.data?.csrfToken) {
+        apiClient.setCsrfToken(res.data.csrfToken);
+      }
+
+      if (res.data?.token) {
+        apiClient.setAuthCredentials(res.data.token, 'bearer');
+      }
+
+      return res.data;
+    } catch (err) {
+      apiClient.setCsrfToken(null);
+      apiClient.setAuthCredentials(null);
+      throw err;
     }
+  }
 
-    if (res.data?.token) {
-      apiClient.setAuthCredentials(res.data.token, 'bearer');
-    }
-
+  /**
+   * Request a short-lived, single-use SSE stream ticket
+   */
+  async createStreamTicket(): Promise<{ ticket: string; expiresIn: number }> {
+    const res = await apiClient.post<{ ticket: string; expiresIn: number }>('/api/v1/auth/stream-ticket');
     return res.data;
   }
 

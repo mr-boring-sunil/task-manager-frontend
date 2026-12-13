@@ -17,17 +17,19 @@ import { MemoryChart } from '../components/charts/MemoryChart';
 import { NetworkChart } from '../components/charts/NetworkChart';
 import { TemperatureChart } from '../components/charts/TemperatureChart';
 import { useMetrics } from '../context/MetricsContext';
-import { useBackend } from '../context/BackendContext';
+import { useBackend, useTemperatureUnit } from '../context/BackendContext';
 import { useProcessesStream } from '../hooks/useProcessesStream';
 import { metricsService } from '../services/metricsService';
 import { CpuMetrics, MemoryMetrics, NetworkMetric } from '../types/metrics';
 import { formatDuration } from '../utils/formatDuration';
 import { formatPercentage } from '../utils/formatPercentage';
+import { formatTemperature } from '../utils/formatTemperature';
 
 export const OverviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { metrics, history } = useMetrics();
   const { baseUrl, isOnline, health } = useBackend();
+  const tempUnit = useTemperatureUnit();
   const { processes: streamProcesses } = useProcessesStream({ enabled: true });
 
   // Detailed telemetry states
@@ -203,15 +205,16 @@ export const OverviewPage: React.FC = () => {
               <h3 className="text-xs font-semibold text-slate-200 uppercase tracking-wider">
                 CPU Core Temperature
               </h3>
-              {isTempAvailable && metrics?.cpuTemperature && (
+              {isTempAvailable && typeof metrics?.cpuTemperature === 'number' && (
                 <span className="text-xs font-mono font-bold text-amber-400">
-                  {metrics.cpuTemperature.toFixed(1)} °C
+                  {formatTemperature(metrics.cpuTemperature, tempUnit)}
                 </span>
               )}
             </div>
             <TemperatureChart
               data={history}
               isAvailable={isTempAvailable}
+              unit={tempUnit}
               height={200}
             />
           </div>

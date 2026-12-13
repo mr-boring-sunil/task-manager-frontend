@@ -1,6 +1,8 @@
 import React from 'react';
 import { Thermometer } from 'lucide-react';
 import { MetricCard } from './MetricCard';
+import { useTemperatureUnit } from '../../context/BackendContext';
+import { formatTemperature } from '../../utils/formatTemperature';
 
 interface TemperatureCardProps {
   celsius: number | null | undefined;
@@ -10,13 +12,12 @@ interface TemperatureCardProps {
 
 export const TemperatureCard: React.FC<TemperatureCardProps> = ({ celsius, status, onClick }) => {
   const isAvailable = status === 'available' && typeof celsius === 'number' && !isNaN(celsius);
-  const tempUnit = typeof window !== 'undefined' ? localStorage.getItem('rpi_taskmgr_temp_unit') || 'celsius' : 'celsius';
-  const isFahrenheit = tempUnit === 'fahrenheit';
+  const tempUnit = useTemperatureUnit();
 
   const displayTemp = isAvailable && celsius !== null
-    ? (isFahrenheit ? `${((celsius * 9) / 5 + 32).toFixed(1)} °F` : `${celsius.toFixed(1)} °C`)
+    ? formatTemperature(celsius, tempUnit)
     : 'N/A';
-  const targetTemp = isFahrenheit ? '< 158.0 °F' : '< 70.0 °C';
+  const targetTemp = `< ${formatTemperature(70, tempUnit)}`;
 
   let tempColor = 'text-emerald-400';
   let badgeText = 'Normal';

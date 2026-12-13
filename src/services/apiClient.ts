@@ -49,10 +49,14 @@ export class ApiClient {
         savedUrl = localStorage.getItem(BASE_URL_STORAGE_KEY) || sessionStorage.getItem(BASE_URL_STORAGE_KEY);
       }
 
-      savedToken = localStorage.getItem(API_TOKEN_STORAGE_KEY) || sessionStorage.getItem(API_TOKEN_STORAGE_KEY);
-      savedAuthType = (localStorage.getItem(AUTH_TYPE_STORAGE_KEY) ||
-        sessionStorage.getItem(AUTH_TYPE_STORAGE_KEY) ||
-        'apiKey') as any;
+      // Never persist long-lived tokens in localStorage; clean up any legacy entries
+      try {
+        localStorage.removeItem(API_TOKEN_STORAGE_KEY);
+        localStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
+      } catch (_) {}
+
+      savedToken = sessionStorage.getItem(API_TOKEN_STORAGE_KEY);
+      savedAuthType = (sessionStorage.getItem(AUTH_TYPE_STORAGE_KEY) || 'apiKey') as any;
 
       if (!savedUrl && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
         savedUrl = `http://${window.location.hostname}:5000`;
@@ -90,14 +94,12 @@ export class ApiClient {
 
     if (typeof window !== 'undefined') {
       try {
+        localStorage.removeItem(API_TOKEN_STORAGE_KEY);
+        localStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
         if (this.token) {
-          localStorage.setItem(API_TOKEN_STORAGE_KEY, this.token);
-          localStorage.setItem(AUTH_TYPE_STORAGE_KEY, this.authType);
           sessionStorage.setItem(API_TOKEN_STORAGE_KEY, this.token);
           sessionStorage.setItem(AUTH_TYPE_STORAGE_KEY, this.authType);
         } else {
-          localStorage.removeItem(API_TOKEN_STORAGE_KEY);
-          localStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
           sessionStorage.removeItem(API_TOKEN_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_TYPE_STORAGE_KEY);
         }
@@ -137,8 +139,9 @@ export class ApiClient {
       }
     }
 
-    if (this.csrfToken && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase())) {
-      headers.set('x-csrf-token', this.csrfToken);
+    const effectiveCsrf = this.csrfToken || this.readCsrfCookie();
+    if (effectiveCsrf && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase())) {
+      headers.set('x-csrf-token', effectiveCsrf);
     }
 
     Object.entries(customHeaders).forEach(([k, v]) => {
@@ -146,6 +149,12 @@ export class ApiClient {
     });
 
     return headers;
+  }
+
+  private readCsrfCookie(): string | null {
+    if (typeof document === 'undefined' || !document.cookie) return null;
+    const match = document.cookie.match(/(?:^|;\s*)taskmgr_csrf=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
   }
 
   public async request<T = any>(
@@ -187,7 +196,9 @@ export class ApiClient {
       }
 
       if (response.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/session')) {
-        // Trigger unauthorized listeners for session expiry / revocation
+        // Clear stale credentials and trigger unauthorized listeners for session expiry / revocation
+        this.csrfToken = null;
+        this.setAuthCredentials(null);
         this.unauthorizedListeners.forEach((fn) => {
           try {
             fn();

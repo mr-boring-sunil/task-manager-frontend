@@ -1,9 +1,8 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Menu, RefreshCw, Sun, Moon, Laptop, LogOut, User, Shield } from 'lucide-react';
+import { Menu, RefreshCw, LogOut, User, Shield } from 'lucide-react';
 import { ConnectionIndicator } from '../common/ConnectionIndicator';
 import { useMetrics } from '../../context/MetricsContext';
-import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatTimeOnly } from '../../utils/formatDate';
 
@@ -23,7 +22,6 @@ const PAGE_TITLES: Record<string, string> = {
 export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
   const location = useLocation();
   const { lastUpdated, refreshMetrics, isLoading } = useMetrics();
-  const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
 
   // Find matching title, handling dynamic routes like /processes/:pid
@@ -33,14 +31,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
   } else if (!title) {
     title = 'Task Manager';
   }
-
-  const cycleTheme = () => {
-    if (theme === 'dark') setTheme('light');
-    else if (theme === 'light') setTheme('system');
-    else setTheme('dark');
-  };
-
-  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Laptop;
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
@@ -83,16 +73,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
           aria-label="Refresh Telemetry"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-rose-400' : ''}`} />
-        </button>
-
-        {/* Theme Toggle Button */}
-        <button
-          onClick={cycleTheme}
-          className="p-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition border border-slate-800"
-          title={`Current theme: ${theme}. Click to change.`}
-          aria-label="Toggle Theme"
-        >
-          <ThemeIcon className="w-4 h-4 text-amber-400 dark:text-sky-300" />
         </button>
 
         {/* Authenticated User & Role Indicator */}
