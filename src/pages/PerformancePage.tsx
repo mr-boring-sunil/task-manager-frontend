@@ -98,10 +98,7 @@ export const PerformancePage: React.FC = () => {
   ];
 
   return (
-    <PageContainer
-      title="Hardware Performance & Telemetry"
-      subtitle="Detailed Linux kernel metrics, per-core load, and hardware counters"
-    >
+    <PageContainer>
       {/* Tab Navigation */}
       <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-800">
         {tabs.map((tab) => {

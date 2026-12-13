@@ -1,13 +1,4 @@
-import React from 'react';
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts';
+import React, { useMemo } from 'react';
 import { PerformanceSample } from '../../types/metrics';
 import { useTemperatureUnit } from '../../context/BackendContext';
 import {
@@ -15,6 +6,7 @@ import {
   convertTemperature,
   getTemperatureUnitSymbol,
 } from '../../utils/formatTemperature';
+import { TradingAreaChart } from './TradingAreaChart';
 
 interface TemperatureChartProps {
   data: PerformanceSample[];
@@ -33,6 +25,17 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
   const activeUnit = unit ?? storedUnit;
   const unitSymbol = getTemperatureUnitSymbol(activeUnit);
 
+  const series = useMemo(
+    () =>
+      (data || [])
+        .filter((d) => typeof d.temperature === 'number' && !isNaN(d.temperature))
+        .map((d) => ({
+          timeStr: d.timeStr,
+          value: convertTemperature(d.temperature as number, activeUnit),
+        })),
+    [data, activeUnit]
+  );
+
   if (!isAvailable) {
     return (
       <div
@@ -49,69 +52,25 @@ export const TemperatureChart: React.FC<TemperatureChartProps> = ({
     );
   }
 
-  // Filter out any samples where temperature is missing or null and convert to active unit
-  const validData = data
-    .filter((d) => typeof d.temperature === 'number' && !isNaN(d.temperature))
-    .map((d) => ({
-      ...d,
-      displayTemperature: convertTemperature(d.temperature as number, activeUnit),
-    }));
-
-  if (validData.length === 0) {
-    return (
-      <div
-        className="flex items-center justify-center text-xs font-mono text-slate-500 bg-slate-900/50 rounded-xl border border-slate-800"
-        style={{ height }}
-      >
-        Collecting thermal readings...
-      </div>
-    );
-  }
-
-  const yDomain: [number, number] = [
+  const fixedDomain: [number, number] = [
     Math.round(convertTemperature(30, activeUnit)),
     Math.round(convertTemperature(85, activeUnit)),
   ];
 
+  const minSpan = activeUnit === 'fahrenheit' ? 5 : 3;
+
   return (
-    <div className="w-full" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={validData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.4} />
-          <XAxis
-            dataKey="timeStr"
-            stroke="#64748b"
-            tick={{ fontSize: 10, fontFamily: 'monospace' }}
-            tickLine={false}
-          />
-          <YAxis
-            domain={yDomain}
-            stroke="#64748b"
-            tick={{ fontSize: 10, fontFamily: 'monospace' }}
-            tickFormatter={(v) => `${v}${unitSymbol}`}
-            tickLine={false}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: '#0f172a',
-              borderColor: '#334155',
-              borderRadius: '0.75rem',
-              fontSize: '12px',
-              fontFamily: 'monospace',
-            }}
-            formatter={(val: any) => [`${Number(val).toFixed(1)} ${unitSymbol}`, 'CPU Core Temp']}
-            labelFormatter={(label) => `Time: ${label}`}
-          />
-          <Line
-            type="monotone"
-            dataKey="displayTemperature"
-            stroke="#f59e0b"
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <TradingAreaChart
+      data={series}
+      gradientId="tempGradient"
+      seriesLabel="CPU Core Temp"
+      strokeColor="#f59e0b"
+      height={height}
+      fixedDomain={fixedDomain}
+      domainOptions={{ minSpan, paddingRatio: 0.25 }}
+      formatTick={(v) => `${Number(v).toFixed(0)}${unitSymbol}`}
+      formatValue={(v) => `${Number(v).toFixed(1)} ${unitSymbol}`}
+      emptyMessage="Collecting thermal readings..."
+    />
   );
 };

@@ -10,13 +10,45 @@ interface TopbarProps {
   onToggleSidebar: () => void;
 }
 
-const PAGE_TITLES: Record<string, string> = {
-  '/': 'System Overview',
-  '/processes': 'Process Manager',
-  '/performance': 'System Performance',
-  '/storage': 'Storage & Filesystems',
-  '/network': 'Network Interfaces',
-  '/settings': 'Dashboard Settings',
+interface PageMeta {
+  title: string;
+  subtitle: string;
+}
+
+const PAGE_META: Record<string, PageMeta> = {
+  '/': {
+    title: 'System Overview',
+    subtitle: 'Real-time Raspberry Pi hardware telemetry and health',
+  },
+  '/processes': {
+    title: 'Linux Process Manager',
+    subtitle: 'Inspect, filter, schedule, and safely control host processes',
+  },
+  '/performance': {
+    title: 'Hardware Performance & Telemetry',
+    subtitle: 'Detailed Linux kernel metrics, per-core load, and hardware counters',
+  },
+  '/storage': {
+    title: 'Storage & Mounted Filesystems',
+    subtitle: 'Capacity, mount points, and partition utilization on Raspberry Pi',
+  },
+  '/network': {
+    title: 'Network Interfaces & Traffic',
+    subtitle: 'Live bandwidth transfer rates and packet counters per interface',
+  },
+  '/bluetooth': {
+    title: 'Bluetooth Management',
+    subtitle: 'Search for, pair, connect, and transfer files with nearby Bluetooth devices',
+  },
+  '/settings': {
+    title: 'Dashboard Settings',
+    subtitle: 'Customize telemetry streaming, host connection, and process management preferences',
+  },
+};
+
+const DEFAULT_META: PageMeta = {
+  title: 'Task Manager',
+  subtitle: 'Raspberry Pi Linux Monitor',
 };
 
 export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
@@ -24,35 +56,43 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
   const { lastUpdated, refreshMetrics, isLoading } = useMetrics();
   const { user, logout } = useAuth();
 
-  // Find matching title, handling dynamic routes like /processes/:pid
-  let title = PAGE_TITLES[location.pathname];
-  if (!title && location.pathname.startsWith('/processes/')) {
-    title = 'Process Details';
-  } else if (!title) {
-    title = 'Task Manager';
+  // Find matching metadata, handling dynamic routes like /processes/:pid
+  let meta = PAGE_META[location.pathname];
+  if (!meta && location.pathname.startsWith('/processes/')) {
+    meta = {
+      title: 'Process Details',
+      subtitle: 'Inspect live process metrics, memory, and scheduling controls',
+    };
+  } else if (!meta) {
+    meta = DEFAULT_META;
   }
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 h-16 px-4 md:px-6 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
       {/* Left: Mobile hamburger & Page Title */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onToggleSidebar}
-          className="p-2 text-slate-400 hover:text-slate-100 lg:hidden rounded-lg hover:bg-slate-800"
+          className="p-2 text-slate-400 hover:text-slate-100 lg:hidden rounded-lg hover:bg-slate-800 shrink-0"
           aria-label="Open sidebar"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div>
-          <h2 className="text-base font-semibold text-slate-100 tracking-tight">{title}</h2>
-          <p className="text-[11px] font-mono text-slate-400 hidden sm:block">
-            Raspberry Pi Linux Monitor
+        <div className="min-w-0">
+          <h1 className="text-base font-semibold text-slate-100 tracking-tight truncate">
+            {meta.title}
+          </h1>
+          <p
+            className="text-[11px] font-mono text-slate-400 hidden sm:block truncate max-w-xl"
+            title={meta.subtitle}
+          >
+            {meta.subtitle}
           </p>
         </div>
       </div>
 
-      {/* Right: Status, Refresh, User Profile, Theme, Logout */}
-      <div className="flex items-center gap-2.5 sm:gap-3">
+      {/* Right: Status, Refresh, User Profile, Logout */}
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         {/* Backend & SSE status badge */}
         <ConnectionIndicator />
 

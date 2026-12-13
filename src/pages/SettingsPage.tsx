@@ -20,7 +20,6 @@ import { formatDate } from '../utils/formatDate';
 import { TemperatureUnit } from '../utils/formatTemperature';
 
 // Local storage preference keys
-const REFRESH_RATE_KEY = 'rpi_taskmgr_refresh_rate';
 const CONFIRM_TERMINATE_KEY = 'rpi_taskmgr_confirm_terminate';
 const HIDE_KERNEL_THREADS_KEY = 'rpi_taskmgr_hide_kernel_threads';
 const DEFAULT_SORT_KEY = 'rpi_taskmgr_default_sort';
@@ -34,6 +33,9 @@ export const SettingsPage: React.FC = () => {
     lastConnected,
     historyWindowSeconds,
     setHistoryWindowSeconds,
+    refreshRate,
+    setRefreshRate,
+    resetRefreshRate,
     tempUnit,
     setTempUnit,
     resetTempUnit,
@@ -42,13 +44,6 @@ export const SettingsPage: React.FC = () => {
   const { user, logout, clearDevice } = useAuth();
 
   // Local preferences state
-  const [refreshRate, setRefreshRate] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(REFRESH_RATE_KEY);
-      if (saved) return parseInt(saved, 10);
-    }
-    return 1000; // 1 second
-  });
 
   const [confirmTerminate, setConfirmTerminate] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -92,7 +87,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleRefreshRateChange = (rate: number) => {
     setRefreshRate(rate);
-    updatePreference(REFRESH_RATE_KEY, String(rate), `Telemetry stream rate set to ${rate}ms.`);
+    showFeedback(`Telemetry stream rate set to ${rate}ms.`);
   };
 
   const handleTempUnitChange = (unit: TemperatureUnit) => {
@@ -133,13 +128,12 @@ export const SettingsPage: React.FC = () => {
 
   const handleResetDefaults = () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(REFRESH_RATE_KEY);
       localStorage.removeItem(CONFIRM_TERMINATE_KEY);
       localStorage.removeItem(HIDE_KERNEL_THREADS_KEY);
       localStorage.removeItem(DEFAULT_SORT_KEY);
     }
     setHistoryWindowSeconds(60);
-    setRefreshRate(1000);
+    resetRefreshRate();
     resetTempUnit();
     setConfirmTerminate(true);
     setHideKernelThreads(false);
@@ -158,10 +152,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <PageContainer
-      title="Dashboard Settings"
-      subtitle="Customize telemetry streaming, host connection, and process management preferences"
-    >
+    <PageContainer>
       <div className="space-y-6">
         {feedbackMessage && (
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">

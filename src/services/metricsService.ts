@@ -6,6 +6,7 @@ import {
   DiskMetric,
   NetworkMetric,
   TemperatureMetric,
+  MetricsHistorySample,
 } from '../types/metrics';
 
 export const metricsService = {
@@ -15,6 +16,16 @@ export const metricsService = {
   async getOverview(): Promise<OverviewMetrics> {
     const res = await apiClient.get<OverviewMetrics>('/api/v1/metrics/overview');
     return res.data;
+  },
+
+  /**
+   * Rolling historical telemetry samples from backend ring buffer
+   */
+  async getHistory(windowSeconds = 60): Promise<MetricsHistorySample[]> {
+    const res = await apiClient.get<{ samples: MetricsHistorySample[] }>('/api/v1/metrics/history', {
+      window: windowSeconds,
+    });
+    return Array.isArray(res.data?.samples) ? res.data.samples : [];
   },
 
   /**

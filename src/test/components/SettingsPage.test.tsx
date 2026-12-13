@@ -26,11 +26,11 @@ describe('SettingsPage Component', () => {
     sessionStorage.clear();
   });
 
-  it('renders essential settings sections cleanly', () => {
+  it('renders essential settings sections cleanly without duplicate page title', () => {
     renderSettingsPage();
 
-    // Verify main page title and subtitle
-    expect(screen.getByText('Dashboard Settings')).toBeInTheDocument();
+    // Title lives in Topbar now, so SettingsPage alone should not duplicate it
+    expect(screen.queryByText('Dashboard Settings')).not.toBeInTheDocument();
 
     // Verify essential sections
     expect(screen.getByText('Host Connection')).toBeInTheDocument();

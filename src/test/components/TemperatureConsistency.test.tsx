@@ -139,8 +139,8 @@ describe('Temperature Unit Consistency Across Settings, Overview, and Performanc
     fireEvent.click(screen.getByText('Fahrenheit (°F)'));
 
     await waitFor(() => {
-      // Both TemperatureCard and the CPU Core Temperature chart header update to °F
-      expect(screen.getAllByText('122.0 °F')).toHaveLength(2);
+      // TemperatureCard, CPU Core Temperature chart header, and chart Low/Avg/High ticker all update to °F
+      expect(screen.getAllByText('122.0 °F').length).toBeGreaterThanOrEqual(2);
       expect(screen.getByText('< 158.0 °F')).toBeInTheDocument();
       expect(screen.queryByText('50.0 °C')).not.toBeInTheDocument();
     });
@@ -152,7 +152,7 @@ describe('Temperature Unit Consistency Across Settings, Overview, and Performanc
     renderWithProviders(<PerformancePage />, ['/performance?tab=temperature']);
 
     await waitFor(() => {
-      expect(screen.getByText('122.0 °F')).toBeInTheDocument();
+      expect(screen.getAllByText('122.0 °F').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Normal: < 149.0 °F')).toBeInTheDocument();
       expect(screen.getByText('Warm: 149.0 - 175.8 °F')).toBeInTheDocument();
       expect(screen.getByText(/Throttling:.*176\.0 °F/)).toBeInTheDocument();

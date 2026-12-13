@@ -90,10 +90,7 @@ export const BluetoothPage: React.FC = () => {
 
   if (adapterError && adapterError.includes('not available')) {
     return (
-      <PageContainer
-        title="Bluetooth Management"
-        subtitle="Search for, pair, and transfer files with nearby Bluetooth devices"
-      >
+      <PageContainer>
         <div className="flex flex-col items-center justify-center py-20 space-y-4">
           <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
             <WifiOff className="w-10 h-10" />
@@ -126,8 +123,6 @@ export const BluetoothPage: React.FC = () => {
 
   return (
     <PageContainer
-      title="Bluetooth Management"
-      subtitle="Search for, pair, connect, and transfer files with nearby Bluetooth devices"
       actions={
         <div className="flex items-center gap-2">
           <button

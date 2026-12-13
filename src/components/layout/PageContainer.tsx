@@ -62,8 +62,8 @@ export const PageContainer: React.FC<PageContainerProps> = ({
         </div>
       )}
 
-      {/* Page Header (if title/actions provided) */}
-      {(title || actions) && (
+      {/* Page Header / Actions Bar */}
+      {(title || subtitle) ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-800/60">
           <div>
             {title && <h1 className="text-xl font-bold text-slate-100 tracking-tight">{title}</h1>}
@@ -71,7 +71,9 @@ export const PageContainer: React.FC<PageContainerProps> = ({
           </div>
           {actions && <div className="flex items-center gap-2.5">{actions}</div>}
         </div>
-      )}
+      ) : actions ? (
+        <div className="flex items-center justify-end gap-2.5">{actions}</div>
+      ) : null}
 
       {/* Main Content */}
       {children}

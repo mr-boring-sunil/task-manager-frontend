@@ -35,6 +35,9 @@ interface BackendContextType {
   dismissAlert: (id: string) => void;
   historyWindowSeconds: number;
   setHistoryWindowSeconds: (seconds: number) => void;
+  refreshRate: number;
+  setRefreshRate: (ms: number) => void;
+  resetRefreshRate: () => void;
   tempUnit: TemperatureUnit;
   setTempUnit: (unit: TemperatureUnit) => void;
   resetTempUnit: () => void;
@@ -43,6 +46,7 @@ interface BackendContextType {
 const BackendContext = createContext<BackendContextType | undefined>(undefined);
 
 const HISTORY_WINDOW_KEY = 'rpi_taskmgr_history_window';
+const REFRESH_RATE_KEY = 'rpi_taskmgr_refresh_rate';
 
 export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
@@ -73,6 +77,31 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setHistoryWindowState(seconds);
     if (typeof window !== 'undefined') {
       localStorage.setItem(HISTORY_WINDOW_KEY, String(seconds));
+    }
+  };
+
+  const [refreshRate, setRefreshRateState] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(REFRESH_RATE_KEY);
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (!isNaN(parsed) && parsed >= 200 && parsed <= 10000) return parsed;
+      }
+    }
+    return 1000;
+  });
+
+  const setRefreshRate = (ms: number) => {
+    setRefreshRateState(ms);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(REFRESH_RATE_KEY, String(ms));
+    }
+  };
+
+  const resetRefreshRate = () => {
+    setRefreshRateState(1000);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(REFRESH_RATE_KEY);
     }
   };
 
@@ -179,6 +208,9 @@ export const BackendProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dismissAlert,
         historyWindowSeconds,
         setHistoryWindowSeconds,
+        refreshRate,
+        setRefreshRate,
+        resetRefreshRate,
         tempUnit,
         setTempUnit,
         resetTempUnit,

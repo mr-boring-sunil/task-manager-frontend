@@ -9,6 +9,7 @@ import {
   formatTemperature,
   getTemperatureUnitSymbol,
 } from '../../utils/formatTemperature';
+import { computeDynamicDomain, computeSeriesStats } from '../../utils/chartHelpers';
 
 describe('Frontend Utility Functions', () => {
   describe('formatBytes', () => {
@@ -90,6 +91,32 @@ describe('Frontend Utility Functions', () => {
       expect(formatTemperature(50, 'celsius')).toBe('50.0 °C');
       expect(formatTemperature(50, 'fahrenheit')).toBe('122.0 °F');
       expect(formatTemperature(null, 'fahrenheit')).toBe('N/A');
+    });
+  });
+
+  describe('chartHelpers', () => {
+    it('computes zoomed dynamic Y-axis domains around small variations', () => {
+      const [low, high] = computeDynamicDomain([3.2, 5.4, 4.1, 7.8], {
+        minSpan: 5,
+        clampMin: 0,
+        clampMax: 100,
+        paddingRatio: 0.2,
+      });
+
+      expect(low).toBeGreaterThanOrEqual(0);
+      expect(low).toBeLessThan(3.2);
+      expect(high).toBeGreaterThan(7.8);
+      expect(high).toBeLessThan(20); // Zoomed in instead of 0..100
+    });
+
+    it('computes trading ticker stats (min, max, avg, delta)', () => {
+      const stats = computeSeriesStats([10, 15, 12, 14]);
+      expect(stats).not.toBeNull();
+      expect(stats?.min).toBe(10);
+      expect(stats?.max).toBe(15);
+      expect(stats?.avg).toBeCloseTo(12.75);
+      expect(stats?.latest).toBe(14);
+      expect(stats?.delta).toBe(4);
     });
   });
 });

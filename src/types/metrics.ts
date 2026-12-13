@@ -79,3 +79,12 @@ export interface PerformanceSample {
   networkTxBytesPerSec?: number;
   temperature?: number | null;
 }
+
+export interface MetricsHistorySample {
+  timestamp: number;
+  cpu: number;
+  memory: number;
+  temperature: number | null;
+  networkRxBytesPerSec?: number;
+  networkTxBytesPerSec?: number;
+}

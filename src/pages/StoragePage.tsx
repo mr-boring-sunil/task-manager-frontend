@@ -43,8 +43,6 @@ export const StoragePage: React.FC = () => {
 
   return (
     <PageContainer
-      title="Storage & Mounted Filesystems"
-      subtitle="Capacity, mount points, and partition utilization on Raspberry Pi"
       actions={
         <button
           onClick={fetchDiskMetrics}

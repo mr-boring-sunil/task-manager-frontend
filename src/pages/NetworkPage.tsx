@@ -41,8 +41,6 @@ export const NetworkPage: React.FC = () => {
 
   return (
     <PageContainer
-      title="Network Interfaces & Traffic"
-      subtitle="Live bandwidth transfer rates and packet counters per interface"
       actions={
         <button
           onClick={fetchNetwork}

@@ -178,10 +178,7 @@ export const ProcessesPage: React.FC = () => {
   };
 
   return (
-    <PageContainer
-      title="Linux Process Manager"
-      subtitle="Inspect, filter, schedule, and safely control host processes"
-    >
+    <PageContainer>
       {/* Toolbar: Search, Filters, Live Stream, Create */}
       <ProcessToolbar
         query={query}
