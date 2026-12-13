@@ -306,9 +306,14 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
       : inboxScripts;
 
   const basePolicies: RunPolicyInfo[] = readiness?.policies || DEFAULT_POLICIES;
+  const launchBlocked = Boolean(readinessError) || readiness?.launchAvailable === false;
   const policies: RunPolicyInfo[] = basePolicies.map((p) => {
     if (p.id === 'linux-default') {
-      return { ...p, available: true, unavailableReason: null };
+      return {
+        ...p,
+        available: !launchBlocked,
+        unavailableReason: readinessError || readiness?.launchUnavailableReason || null,
+      };
     }
     if (readinessLoading) {
       return { ...p, available: false, unavailableReason: 'Checking scheduler readiness...' };
@@ -325,7 +330,9 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
 
   const activePolicyInfo = policies.find((p) => p.id === policy) || policies[0];
   const consolidatedUnavailableReason = readinessError
-    ? `Scheduler readiness check failed: ${readinessError}. Linux Default remains available.`
+    ? `Scheduler readiness check failed: ${readinessError}`
+    : readiness?.launchAvailable === false
+    ? readiness.launchUnavailableReason || 'The run supervisor is unavailable.'
     : !readinessLoading && readiness && !readiness.schedExtAvailable
     ? readiness.reason || 'Custom sched_ext policies are currently unavailable on this host.'
     : null;
@@ -835,7 +842,7 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
                       className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] flex items-center justify-between gap-2"
                     >
                       <span className="leading-snug">{consolidatedUnavailableReason}</span>
-                      {readinessError && (
+                      {launchBlocked && (
                         <button
                           type="button"
                           onClick={loadReadiness}
@@ -930,7 +937,7 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isLoading}
+                  disabled={isLoading || launchBlocked}
                   className="px-4 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition shadow-sm inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isLoading && (

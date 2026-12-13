@@ -26,6 +26,8 @@ export interface RegisteredExecutable {
 }
 
 export interface SchedulerReadiness {
+  launchAvailable?: boolean;
+  launchUnavailableReason?: string | null;
   schedExtAvailable: boolean;
   schedExtAttached: boolean;
   tracepointsAvailable: boolean;
