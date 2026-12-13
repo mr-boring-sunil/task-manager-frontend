@@ -1,11 +1,12 @@
 import { apiClient } from './apiClient';
 import { StreamConnectionState } from '../types/stream';
 
-type StreamChannel = 'metrics' | 'processes';
+type StreamChannel = 'metrics' | 'processes' | 'runs';
 
 interface ChannelSubscription<T> {
   id: string;
   onData: (data: T) => void;
+  onEvent?: (eventName: string, data: any) => void;
   onError?: (err: any) => void;
   onStateChange?: (state: StreamConnectionState) => void;
 }
@@ -23,6 +24,7 @@ export class StreamManager {
   private channels: {
     metrics: ChannelState<any>;
     processes: ChannelState<any>;
+    runs: ChannelState<any>;
   } = {
     metrics: {
       eventSource: null,
@@ -33,6 +35,14 @@ export class StreamManager {
       intervalMs: 1000,
     },
     processes: {
+      eventSource: null,
+      subscribers: new Map(),
+      connectionState: 'disconnected',
+      reconnectTimer: null,
+      reconnectAttempts: 0,
+      intervalMs: 1000,
+    },
+    runs: {
       eventSource: null,
       subscribers: new Map(),
       connectionState: 'disconnected',
@@ -149,6 +159,25 @@ export class StreamManager {
         }
       });
 
+      if (channel === 'runs') {
+        ['run:update', 'run:terminal'].forEach((evtName) => {
+          es.addEventListener(evtName, (e: MessageEvent) => {
+            try {
+              const parsed = JSON.parse(e.data);
+              ch.subscribers.forEach((sub) => {
+                if (sub.onEvent) {
+                  try {
+                    sub.onEvent(evtName, parsed);
+                  } catch (err) {
+                    console.error(`[SSE runs] onEvent error:`, err);
+                  }
+                }
+              });
+            } catch (_) {}
+          });
+        });
+      }
+
       // Handle backend error events
       es.addEventListener('error', (e: any) => {
         this.handleError(channel, e);
@@ -222,6 +251,7 @@ export class StreamManager {
   public disconnectAll(): void {
     this.disconnect('metrics');
     this.disconnect('processes');
+    this.disconnect('runs');
   }
 
   /**
@@ -230,6 +260,7 @@ export class StreamManager {
   public reconnectAll(): void {
     const metricsSubscribers = this.channels.metrics.subscribers.size;
     const procSubscribers = this.channels.processes.subscribers.size;
+    const runsSubscribers = this.channels.runs.subscribers.size;
 
     this.disconnectAll();
 
@@ -238,6 +269,9 @@ export class StreamManager {
     }
     if (procSubscribers > 0) {
       this.connect('processes');
+    }
+    if (runsSubscribers > 0) {
+      this.connect('runs');
     }
   }
 

@@ -24,7 +24,6 @@ import {
 import { bluetoothService } from '../services/bluetoothService';
 import { useAuth } from './AuthContext';
 import { BluetoothIncomingTransferModal } from '../components/bluetooth/BluetoothIncomingTransferModal';
-import { BluetoothTransferWidget } from '../components/bluetooth/BluetoothTransferWidget';
 
 type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
 
@@ -490,7 +489,6 @@ export const BluetoothProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     >
       {children}
       {isAuthenticated && <BluetoothIncomingTransferModal />}
-      {isAuthenticated && <BluetoothTransferWidget />}
     </BluetoothContext.Provider>
   );
 };

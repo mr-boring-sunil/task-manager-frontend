@@ -18,14 +18,19 @@ import {
   EyeOff,
   FileDown,
   HelpCircle,
+  Play,
 } from 'lucide-react';
 import { PageContainer } from '../components/layout/PageContainer';
 import { LoadingState } from '../components/common/LoadingState';
 import { BluetoothDeviceCard } from '../components/bluetooth/BluetoothDeviceCard';
 import { BluetoothScanProgress } from '../components/bluetooth/BluetoothScanProgress';
 import { BluetoothGuide } from '../components/bluetooth/BluetoothGuide';
+import { CreateProcessDialog } from '../components/processes/CreateProcessDialog';
 import { useBluetooth } from '../context/BluetoothContext';
+import { useRuns } from '../context/RunsContext';
 import { useAuth } from '../context/AuthContext';
+import { bluetoothService } from '../services/bluetoothService';
+import { BluetoothTransferRecord } from '../types/bluetooth';
 import { formatBytes } from '../utils/formatBytes';
 
 export const BluetoothPage: React.FC = () => {
@@ -49,12 +54,19 @@ export const BluetoothPage: React.FC = () => {
   } = useBluetooth();
 
   const { hasPermission } = useAuth();
+  const { fetchRuns, openRunDetails } = useRuns();
   const canRead = hasPermission('bluetooth.read');
   const canConnect = hasPermission('bluetooth.connect');
+  const canCreateRun = hasPermission('process.create');
 
   const [initLoaded, setInitLoaded] = useState(false);
   const [togglingDiscoverable, setTogglingDiscoverable] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [transferHistory, setTransferHistory] = useState<BluetoothTransferRecord[]>([]);
+  const [runLaunchTarget, setRunLaunchTarget] = useState<{
+    filePath: string;
+    transferId?: string | null;
+  } | null>(null);
 
   const handleRefreshDevices = async () => {
     await Promise.all([
@@ -62,6 +74,7 @@ export const BluetoothPage: React.FC = () => {
       fetchDevices(),
       fetchPairedDevices(),
       fetchReceivedFiles(),
+      bluetoothService.getTransferHistory().then(setTransferHistory).catch(() => {}),
     ]);
   };
 
@@ -377,21 +390,64 @@ export const BluetoothPage: React.FC = () => {
           </div>
         )}
 
-        {/* ── Received Files (Pi Inbox) ─────────────────────────────────── */}
-        <section className="card-base p-5 space-y-3">
+        {/* ── Completed Bluetooth Transfers & Inbox Files ──────────────── */}
+        <section className="card-base p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileDown className="w-4 h-4 text-emerald-400" />
               <div>
                 <h3 className="text-sm font-semibold text-slate-200">
-                  Received Files on Raspberry Pi
+                  Received Files &amp; Completed Transfers
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  Files received via Bluetooth OBEX are saved to the Pi&apos;s Downloads folder
+                  Files received via Bluetooth OBEX are stored in the Pi&apos;s Bluetooth inbox
                 </p>
               </div>
             </div>
           </div>
+
+          {transferHistory.filter((t) => t.status === 'completed').length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-mono uppercase text-slate-500 tracking-wider">
+                Completed Bluetooth Transfers
+              </h4>
+              <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/50">
+                {transferHistory
+                  .filter((t) => t.status === 'completed')
+                  .map((tr) => {
+                    const isScript = /\.(py|sh)$/i.test(tr.name);
+                    return (
+                      <div
+                        key={tr.id}
+                        className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-slate-200 truncate font-semibold">{tr.name}</p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {tr.filePath} {tr.deviceName ? `· from ${tr.deviceName}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-slate-400">{formatBytes(tr.size)}</span>
+                          {canCreateRun && isScript && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRunLaunchTarget({ filePath: tr.filePath, transferId: tr.id })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium transition"
+                            >
+                              <Play className="w-3 h-3" />
+                              <span>Run this file</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
 
           {receivedFiles.length === 0 ? (
             <p className="text-xs font-mono text-slate-500 py-2">
@@ -399,21 +455,54 @@ export const BluetoothPage: React.FC = () => {
             </p>
           ) : (
             <div className="divide-y divide-slate-800">
-              {receivedFiles.map((f) => (
-                <div
-                  key={f.path}
-                  className="py-2 flex items-center justify-between gap-4 text-xs font-mono"
-                >
-                  <div className="min-w-0">
-                    <p className="text-slate-200 truncate">{f.name}</p>
-                    <p className="text-[10px] text-slate-500 truncate">{f.path}</p>
+              {receivedFiles.map((f) => {
+                const isEligible =
+                  f.eligibleForRun ?? /\.(py|sh)$/i.test(f.name);
+                return (
+                  <div
+                    key={f.path}
+                    className="py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs font-mono"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-slate-200 truncate">{f.name}</p>
+                      <p className="text-[10px] text-slate-500 truncate">{f.path}</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-slate-400">{formatBytes(f.size)}</span>
+                      {canCreateRun && isEligible && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRunLaunchTarget({
+                              filePath: f.path,
+                              transferId: f.transferId || null,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-[11px] transition"
+                        >
+                          <Play className="w-3 h-3" />
+                          <span>Run this file</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-slate-400 shrink-0">{formatBytes(f.size)}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
+
+        <CreateProcessDialog
+          isOpen={runLaunchTarget !== null}
+          initialFilePath={runLaunchTarget?.filePath || ''}
+          initialTransferId={runLaunchTarget?.transferId || null}
+          onSuccess={() => {}}
+          onRunCreated={() => {
+            fetchRuns();
+          }}
+          onInspectRun={(runId) => openRunDetails(runId)}
+          onClose={() => setRunLaunchTarget(null)}
+        />
 
         {/* ── RBAC Notice for Viewer ────────────────────────────────────── */}
         {!canConnect && (

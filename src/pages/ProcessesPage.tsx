@@ -10,10 +10,12 @@ import { TerminateProcessDialog } from '../components/processes/TerminateProcess
 import { processService } from '../services/processService';
 import { useProcessDetails } from '../hooks/useProcessDetails';
 import { useProcessesStream } from '../hooks/useProcessesStream';
+import { useOptionalRuns } from '../context/RunsContext';
 import { Process, ProcessPagination, ProcessListQuery, SignalType } from '../../src/types/process';
 
 export const ProcessesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const runsCtx = useOptionalRuns();
 
   // Query parameters state
   const [query, setQuery] = useState<ProcessListQuery>(() => {
@@ -257,25 +259,16 @@ export const ProcessesPage: React.FC = () => {
       {/* Create Process Modal */}
       <CreateProcessDialog
         isOpen={isCreateOpen}
-        onSuccess={(result) => {
-          // Suppress SSE override for 3 s so the freshly-spawned PID isn't
-          // immediately wiped by a stale stream snapshot.
+        onSuccess={() => {
           setSuppressSseUntil(Date.now() + 3000);
-
-          // First fetch: catches long-running processes that are already listed.
           fetchProcesses();
-
-          // Second fetch after 1 s: catches processes whose /proc entry the OS
-          // hadn't registered yet when the first fetch ran. The 300 ms backend
-          // delay + ~700 ms network round-trip gives the kernel enough time.
           setTimeout(() => fetchProcesses(), 1000);
-
-          if (result?.pid) {
-            setInspectPid(result.pid);
-          }
         }}
-        onInspectProcess={(newPid) => {
-          setInspectPid(newPid);
+        onRunCreated={() => {
+          runsCtx?.fetchRuns();
+        }}
+        onInspectRun={(runId) => {
+          runsCtx?.openRunDetails(runId);
         }}
         onClose={() => setIsCreateOpen(false)}
       />

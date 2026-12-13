@@ -66,6 +66,28 @@ export interface ReceivedBluetoothFile {
   path: string;
   size: number;
   modifiedAt: string;
+  inConfiguredInbox?: boolean;
+  isSupportedScript?: boolean;
+  eligibleForRun?: boolean;
+  transferId?: string | null;
+  transferStatus?: string | null;
+  deviceMac?: string | null;
+  deviceName?: string | null;
+}
+
+export interface BluetoothTransferRecord {
+  id: string;
+  transferPath?: string | null;
+  name: string;
+  filePath: string;
+  size: number;
+  type?: string;
+  deviceMac?: string | null;
+  deviceName?: string | null;
+  status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'failed' | 'timed_out';
+  error?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
 }
 
 export interface IncomingBluetoothTransfer {

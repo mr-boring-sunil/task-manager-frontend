@@ -12,6 +12,7 @@ import {
   BluetoothActionResult,
   BluetoothFileTransferResult,
   ReceivedBluetoothFile,
+  BluetoothTransferRecord,
   IncomingBluetoothTransfer,
   PiBrowseResult,
 } from '../types/bluetooth';
@@ -115,6 +116,13 @@ export class BluetoothService {
       '/api/v1/bluetooth/transfers/inbox'
     );
     return res.data?.files ?? [];
+  }
+
+  async getTransferHistory(): Promise<BluetoothTransferRecord[]> {
+    const res = await apiClient.get<{ transfers: BluetoothTransferRecord[]; count: number }>(
+      '/api/v1/bluetooth/transfers/history'
+    );
+    return res.data?.transfers ?? [];
   }
 
   async browseFiles(dirPath?: string): Promise<PiBrowseResult> {

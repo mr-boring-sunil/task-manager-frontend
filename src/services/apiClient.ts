@@ -210,7 +210,25 @@ export class ApiClient {
         const errorData = json as ApiErrorResponse;
         const code = errorData?.error?.code || 'INTERNAL_ERROR';
         const message = mapBackendError(code, errorData?.message || `Request failed with status ${response.status}`);
-        throw new ApiClientError(message, response.status, code, errorData?.error?.details);
+        const details: any = errorData?.error?.details && typeof errorData.error.details === 'object'
+          ? { ...errorData.error.details }
+          : errorData?.error?.details;
+        const retryHeader = response.headers && typeof response.headers.get === 'function'
+          ? response.headers.get('Retry-After')
+          : null;
+        if (retryHeader) {
+          const parsedRetry = parseInt(retryHeader, 10);
+          if (!Number.isNaN(parsedRetry)) {
+            if (details && typeof details === 'object') {
+              if (details.retryAfterSeconds === undefined) {
+                details.retryAfterSeconds = parsedRetry;
+              }
+            } else {
+              throw new ApiClientError(message, response.status, code, { retryAfterSeconds: parsedRetry });
+            }
+          }
+        }
+        throw new ApiClientError(message, response.status, code, details);
       }
 
       return json as ApiResponse<T>;

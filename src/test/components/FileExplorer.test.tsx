@@ -273,4 +273,15 @@ describe('FileExplorer Component', () => {
 
     expect(onSelectFiles).toHaveBeenCalledWith([]);
   });
+
+  it('does not render default Downloads, Documents, or Inbox shortcut buttons in the toolbar', async () => {
+    render(<FileExplorer mode="manage" />);
+
+    expect(await screen.findByText('notes.txt')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Downloads' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Documents' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inbox' })).not.toBeInTheDocument();
+  });
 });

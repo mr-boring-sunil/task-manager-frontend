@@ -1,35 +1,74 @@
 /**
- * CreateProcessDialog — Unit Tests
- *
- * Covers:
- *  1. Bug Fix — Default workingDir must be empty so no invalid path is sent to backend.
- *  2. Bug Fix — Form state resets cleanly every time the dialog re-opens.
- *  3. Bug Fix — onSuccess is called with the SpawnedProcessResult after a successful spawn.
- *  4. Happy path — form renders, user fills fields, submits, success view shown.
- *  5. Error path — service error renders error message, form stays open.
- *  6. Cancel / close — dialog closes without calling onSuccess.
- *  7. Allowlist chips — clicking a chip sets the command field.
+ * CreateProcessDialog — Unified Launch Panel Unit Tests
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { CreateProcessDialog } from '../../components/processes/CreateProcessDialog';
-import { processService } from '../../services/processService';
+import { runService } from '../../services/runService';
+import { bluetoothService } from '../../services/bluetoothService';
 
-// Mock the processService so no real HTTP calls are made
-vi.mock('../../services/processService', () => ({
-  processService: {
-    createProcess: vi.fn(),
+vi.mock('../../services/runService', () => ({
+  runService: {
+    getSchedulerStatus: vi.fn(),
+    createRun: vi.fn(),
   },
 }));
 
-const mockSpawnResult = {
+vi.mock('../../services/bluetoothService', () => ({
+  bluetoothService: {
+    getReceivedFiles: vi.fn(),
+  },
+}));
+
+const READY_STATUS = {
+  schedExtAvailable: true,
+  schedExtAttached: true,
+  tracepointsAvailable: true,
+  btfAvailable: true,
+  cgroupV2Available: true,
+  kernelVersion: '6.12.10-rpi',
+  arch: 'arm64',
+  reason: null,
+  defaultPolicy: 'linux-default' as const,
+  executables: [
+    { id: 'python3', label: 'python3', path: '/usr/bin/python3', supportsWorkingDirectory: true, supportsEnv: true },
+    { id: 'bash', label: 'bash', path: '/bin/bash', supportsWorkingDirectory: true, supportsEnv: true },
+  ],
+  policies: [
+    { id: 'linux-default' as const, label: 'Linux Default', origin: 'kernel' as const, originLabel: 'Kernel', description: 'Normal fair scheduler', available: true, unavailableReason: null },
+    { id: 'fifo' as const, label: 'FIFO', origin: 'project-built' as const, originLabel: 'Project-built Policy', description: 'FIFO', available: true, unavailableReason: null },
+    { id: 'sjf' as const, label: 'SJF', origin: 'project-built' as const, originLabel: 'Project-built Policy', description: 'SJF', available: true, unavailableReason: null },
+    { id: 'rr' as const, label: 'Round Robin', origin: 'project-built' as const, originLabel: 'Project-built Policy', description: 'RR', available: true, unavailableReason: null },
+    { id: 'idle' as const, label: 'Idle', origin: 'project-built' as const, originLabel: 'Project-built Policy', description: 'Idle', available: true, unavailableReason: null },
+  ],
+};
+
+const mockRunResult = {
+  id: 'run_abc',
+  ownerUsername: 'pi',
+  targetType: 'executable' as const,
+  executableId: 'python3',
+  sourceFilename: 'python3',
+  sourcePath: '/usr/bin/python3',
+  stagedPath: '/usr/bin/python3',
+  outputDir: '/tmp/out',
+  interpreter: '/usr/bin/python3',
+  arguments: [],
+  policy: 'linux-default' as const,
+  policyOrigin: 'kernel' as const,
   pid: 5678,
-  name: 'node',
-  command: 'node -v',
-  status: 'running',
-  startTime: '2026-11-22T14:00:00.000Z',
+  state: 'Running' as const,
+  exitCode: null,
+  exitSignal: null,
+  failureReason: null,
+  kernelVersion: '6.12.10-rpi',
+  summary: null,
+  createdAt: '2026-11-22T14:00:00.000Z',
+  startedAt: '2026-11-22T14:00:00.000Z',
+  endedAt: null,
+  updatedAt: '2026-11-22T14:00:00.000Z',
 };
 
 function renderDialog(props: Partial<React.ComponentProps<typeof CreateProcessDialog>> = {}) {
@@ -37,368 +76,117 @@ function renderDialog(props: Partial<React.ComponentProps<typeof CreateProcessDi
     isOpen: true,
     onSuccess: vi.fn(),
     onClose: vi.fn(),
-    onInspectProcess: vi.fn(),
+    onRunCreated: vi.fn(),
+    onInspectRun: vi.fn(),
   };
   return render(<CreateProcessDialog {...defaults} {...props} />);
 }
 
-describe('CreateProcessDialog', () => {
+describe('CreateProcessDialog (Unified Panel)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(runService.getSchedulerStatus).mockResolvedValue(READY_STATUS);
+    vi.mocked(bluetoothService.getReceivedFiles).mockResolvedValue([]);
   });
 
-  // ─── BUG FIX 1: Default working directory must be empty ───────────────────
-  describe('Bug Fix 1: Default workingDirectory must be empty (not /home/pi)', () => {
-    it('renders an empty Working Directory input by default', () => {
-      renderDialog();
-      const cwdInput = screen.getByPlaceholderText('/home/pi or /tmp');
-      // ROOT CAUSE: Old default was '/home/pi'. On any non-Raspberry Pi host,
-      // validateCwd() calls fs.existsSync('/home/pi') → false → throws
-      // ValidationError("Working directory does not exist: /home/pi").
-      // Every submit was silently rejected with a 422 error.
-      // FIX: Default is now '' so workingDirectory is omitted from the payload.
-      expect((cwdInput as HTMLInputElement).value).toBe('');
+  it('renders single Run picker with Executables & Received scripts groups and defaults to Linux Default', async () => {
+    renderDialog();
+    const picker = screen.getByLabelText('Run') as HTMLSelectElement;
+    expect(picker.value).toBe('exec:python3');
+    expect((screen.getByDisplayValue('linux-default') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByPlaceholderText('/home/pi or /tmp')).toBeInTheDocument();
+  });
+
+  it('hides workingDirectory and env fields when a received script is selected', async () => {
+    vi.mocked(bluetoothService.getReceivedFiles).mockResolvedValue([
+      {
+        name: 'netmon.py',
+        path: '/home/pi/bluetooth-inbox/netmon.py',
+        size: 120,
+        modifiedAt: '2026-12-13T12:00:00.000Z',
+        eligibleForRun: true,
+        transferId: 'tx-1',
+        transferStatus: 'completed',
+      },
+    ]);
+
+    renderDialog();
+    await screen.findByText(/netmon\.py/);
+
+    fireEvent.change(screen.getByLabelText('Run'), {
+      target: { value: 'script:/home/pi/bluetooth-inbox/netmon.py' },
     });
 
-    it('sends undefined workingDirectory when the field is left empty', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
+    expect(screen.queryByPlaceholderText('/home/pi or /tmp')).not.toBeInTheDocument();
+    expect(screen.getByText('/home/pi/bluetooth-inbox/netmon.py')).toBeInTheDocument();
+    expect(screen.getByText('tx-1')).toBeInTheDocument();
+  });
 
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
+  it('submits executable selection with arguments, workingDirectory, env, and policy to POST /api/v1/runs', async () => {
+    vi.mocked(runService.createRun).mockResolvedValue(mockRunResult);
+    const onRunCreated = vi.fn();
+    renderDialog({ onRunCreated });
 
-      await waitFor(() => {
-        expect(processService.createProcess).toHaveBeenCalledWith(
-          expect.objectContaining({ workingDirectory: undefined })
-        );
+    fireEvent.change(screen.getByPlaceholderText('/home/pi or /tmp'), { target: { value: '/tmp' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. -m or --interval'), { target: { value: '-V' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /^add$/i })[0]);
+
+    fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
+
+    await waitFor(() => {
+      expect(runService.createRun).toHaveBeenCalledWith({
+        executableId: 'python3',
+        arguments: ['-V'],
+        policy: 'linux-default',
+        workingDirectory: '/tmp',
+        env: undefined,
       });
+      expect(onRunCreated).toHaveBeenCalledWith(mockRunResult);
     });
+  });
 
-    it('sends the workingDirectory value when explicitly set by the user', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
+  it('keeps form open and displays error message when launch fails', async () => {
+    vi.mocked(runService.createRun).mockRejectedValue(new Error('Supervisor unavailable'));
+    renderDialog();
 
-      renderDialog();
-      const cwdInput = screen.getByPlaceholderText('/home/pi or /tmp');
-      fireEvent.change(cwdInput, { target: { value: '/tmp' } });
+    fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
+    await screen.findByText('Supervisor unavailable');
+    expect(screen.queryByText('Run Launched')).not.toBeInTheDocument();
+  });
 
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
+  it('resets state cleanly on re-open', async () => {
+    vi.mocked(runService.createRun).mockResolvedValue(mockRunResult);
+    const { rerender } = renderDialog({ isOpen: true });
 
-      await waitFor(() => {
-        expect(processService.createProcess).toHaveBeenCalledWith(
-          expect.objectContaining({ workingDirectory: '/tmp' })
-        );
+    fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
+    await screen.findByText('Run Launched');
+
+    rerender(<CreateProcessDialog isOpen={false} onClose={vi.fn()} />);
+    rerender(<CreateProcessDialog isOpen={true} onClose={vi.fn()} />);
+
+    expect(screen.queryByText('Run Launched')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^launch$/i })).toBeInTheDocument();
+  });
+
+  it('displays readiness unavailable reason once cleanly and allows Retry when readiness request fails', async () => {
+    vi.mocked(runService.getSchedulerStatus)
+      .mockRejectedValueOnce(new Error('Daemon offline'))
+      .mockResolvedValueOnce({
+        ...READY_STATUS,
+        schedExtAvailable: false,
+        reason: 'Kernel 6.6.51 does not support sched_ext',
+        policies: READY_STATUS.policies.map((p) =>
+          p.id === 'linux-default' ? p : { ...p, available: false }
+        ),
       });
-    });
-  });
 
-  // ─── BUG FIX 2: Form state resets on every re-open ────────────────────────
-  describe('Bug Fix 2: Form state resets on re-open', () => {
-    it('resets command input when dialog re-opens after close', () => {
-      const { rerender } = renderDialog({ isOpen: true });
-
-      // Modify the command
-      const cmdInput = screen.getByPlaceholderText('e.g. python3');
-      fireEvent.change(cmdInput, { target: { value: 'bash' } });
-      expect((cmdInput as HTMLInputElement).value).toBe('bash');
-
-      // Close the dialog
-      rerender(
-        <CreateProcessDialog
-          isOpen={false}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-
-      // Re-open it
-      rerender(
-        <CreateProcessDialog
-          isOpen={true}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-
-      // Command should be back to default 'python3'
-      const resetInput = screen.getByPlaceholderText('e.g. python3');
-      expect((resetInput as HTMLInputElement).value).toBe('python3');
-    });
-
-    it('resets error message when dialog re-opens', async () => {
-      vi.mocked(processService.createProcess).mockRejectedValue(
-        new Error('Command not allowed')
-      );
-
-      const { rerender } = renderDialog({ isOpen: true });
-
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-      await screen.findByText('Command not allowed');
-
-      // Close → re-open
-      rerender(
-        <CreateProcessDialog
-          isOpen={false}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-      rerender(
-        <CreateProcessDialog
-          isOpen={true}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-
-      expect(screen.queryByText('Command not allowed')).not.toBeInTheDocument();
-    });
-
-    it('resets success view when dialog re-opens after a successful spawn', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      const { rerender } = renderDialog({ isOpen: true });
-
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-      await screen.findByText('Process Launched Successfully');
-
-      // Close → re-open
-      rerender(
-        <CreateProcessDialog
-          isOpen={false}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-      rerender(
-        <CreateProcessDialog
-          isOpen={true}
-          onSuccess={vi.fn()}
-          onClose={vi.fn()}
-          onInspectProcess={vi.fn()}
-        />
-      );
-
-      // Should show the form again, not the stale success screen
-      expect(screen.queryByText('Process Launched Successfully')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /launch process/i })).toBeInTheDocument();
-    });
-  });
-
-  // ─── BUG FIX 3: onSuccess receives SpawnedProcessResult ───────────────────
-  describe('Bug Fix 3: onSuccess is called with the full SpawnedProcessResult', () => {
-    it('calls onSuccess with pid, name, command, status after successful spawn', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-      const onSuccess = vi.fn();
-
-      renderDialog({ onSuccess });
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await waitFor(() => {
-        expect(onSuccess).toHaveBeenCalledOnce();
-        expect(onSuccess).toHaveBeenCalledWith(mockSpawnResult);
-      });
-    });
-  });
-
-  // ─── Happy path ───────────────────────────────────────────────────────────
-  describe('Happy path: successful process creation', () => {
-    it('renders the form with Spawn Permitted Process title', () => {
-      renderDialog();
-      expect(screen.getByText('Spawn Permitted Process')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /launch process/i })).toBeInTheDocument();
-    });
-
-    it('defaults the command input to python3', () => {
-      renderDialog();
-      const cmdInput = screen.getByPlaceholderText('e.g. python3');
-      expect((cmdInput as HTMLInputElement).value).toBe('python3');
-    });
-
-    it('shows success view with PID and name after a successful API call', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await screen.findByText('Process Launched Successfully');
-      expect(screen.getByText('5678')).toBeInTheDocument();
-      expect(screen.getByText('node')).toBeInTheDocument();
-      expect(screen.getByText('running')).toBeInTheDocument();
-    });
-
-    it('shows Inspect Process button when onInspectProcess prop is provided', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await screen.findByText('Process Launched Successfully');
-      expect(screen.getByRole('button', { name: /inspect process/i })).toBeInTheDocument();
-    });
-
-    it('calls onInspectProcess with the new PID when Inspect Process is clicked', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-      const onInspectProcess = vi.fn();
-      const onClose = vi.fn();
-
-      renderDialog({ onInspectProcess, onClose });
-
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-      await screen.findByText('Process Launched Successfully');
-
-      fireEvent.click(screen.getByRole('button', { name: /inspect process/i }));
-
-      expect(onInspectProcess).toHaveBeenCalledWith(5678);
-      expect(onClose).toHaveBeenCalled();
-    });
-
-    it('sends arguments as an array when arguments are added via the Add button', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      renderDialog();
-
-      const argInput = screen.getByPlaceholderText('e.g. -m or http.server');
-      fireEvent.change(argInput, { target: { value: '-v' } });
-
-      // There are two "Add" buttons (args section + env section).
-      // The args Add button is the FIRST one; pick it by index.
-      const addButtons = screen.getAllByRole('button', { name: /^add$/i });
-      fireEvent.click(addButtons[0]);
-
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await waitFor(() => {
-        expect(processService.createProcess).toHaveBeenCalledWith(
-          expect.objectContaining({ arguments: ['-v'] })
-        );
-      });
-    });
-
-    it('sends undefined arguments when no args are added', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await waitFor(() => {
-        expect(processService.createProcess).toHaveBeenCalledWith(
-          expect.objectContaining({ arguments: undefined })
-        );
-      });
-    });
-
-    it('adds a new argument when Enter is pressed in the arg input', async () => {
-      vi.mocked(processService.createProcess).mockResolvedValue(mockSpawnResult);
-
-      renderDialog();
-
-      const argInput = screen.getByPlaceholderText('e.g. -m or http.server');
-      fireEvent.change(argInput, { target: { value: '--port' } });
-      fireEvent.keyDown(argInput, { key: 'Enter' });
-
-      // Argument tag should appear
-      expect(screen.getByText('--port')).toBeInTheDocument();
-    });
-  });
-
-  // ─── Error path ───────────────────────────────────────────────────────────
-  describe('Error path: API failure shows error message in UI', () => {
-    it('displays the error message returned by the API', async () => {
-      vi.mocked(processService.createProcess).mockRejectedValue(
-        new Error("Command 'nmap' is not in the allowed executables list")
-      );
-
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await screen.findByText("Command 'nmap' is not in the allowed executables list");
-    });
-
-    it('keeps the form open (does not show success view) on API error', async () => {
-      vi.mocked(processService.createProcess).mockRejectedValue(new Error('Forbidden'));
-
-      renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: /launch process/i }));
-
-      await waitFor(() => {
-        expect(screen.queryByText('Process Launched Successfully')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /launch process/i })).toBeInTheDocument();
-      });
-    });
-
-    it('shows "Executable command is required" when command is cleared and submitted', async () => {
-      renderDialog();
-
-      const cmdInput = screen.getByPlaceholderText('e.g. python3');
-      fireEvent.change(cmdInput, { target: { value: '' } });
-
-      // Submit the form directly to ensure the submit event fires in JSDOM
-      const form = cmdInput.closest('form')!;
-      fireEvent.submit(form);
-
-      await screen.findByText('Executable command is required.');
-      expect(processService.createProcess).not.toHaveBeenCalled();
-    });
-  });
-
-  // ─── Cancel / close ───────────────────────────────────────────────────────
-  describe('Cancel / close behaviour', () => {
-    it('calls onClose and does NOT call onSuccess when Cancel is clicked', () => {
-      const onSuccess = vi.fn();
-      const onClose = vi.fn();
-
-      renderDialog({ onSuccess, onClose });
-      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
-
-      expect(onClose).toHaveBeenCalled();
-      expect(onSuccess).not.toHaveBeenCalled();
-    });
-
-    it('calls onClose when the ✕ button is clicked', () => {
-      const onClose = vi.fn();
-      renderDialog({ onClose });
-
-      fireEvent.click(screen.getByLabelText('Close dialog'));
-      expect(onClose).toHaveBeenCalled();
-    });
-  });
-
-  // ─── Allowlist chip shortcuts ─────────────────────────────────────────────
-  describe('Allowlist shortcut chips', () => {
-    it('clicking a chip sets the command input to that value', () => {
-      renderDialog();
-
-      fireEvent.click(screen.getByRole('button', { name: 'bash' }));
-
-      const cmdInput = screen.getByPlaceholderText('e.g. python3');
-      expect((cmdInput as HTMLInputElement).value).toBe('bash');
-    });
-
-    it('clicking the python3 chip sets the command to python3', () => {
-      renderDialog();
-      fireEvent.change(screen.getByPlaceholderText('e.g. python3'), { target: { value: 'bash' } });
-
-      fireEvent.click(screen.getByRole('button', { name: 'python3' }));
-
-      const cmdInput = screen.getByPlaceholderText('e.g. python3');
-      expect((cmdInput as HTMLInputElement).value).toBe('python3');
-    });
-  });
-
-  // ─── Dialog not rendered when isOpen=false ────────────────────────────────
-  describe('Dialog visibility', () => {
-    it('renders nothing when isOpen is false', () => {
-      renderDialog({ isOpen: false });
-      expect(screen.queryByText('Spawn Permitted Process')).not.toBeInTheDocument();
-    });
-
-    it('renders the form when isOpen is true', () => {
-      renderDialog({ isOpen: true });
-      expect(screen.getByText('Spawn Permitted Process')).toBeInTheDocument();
-    });
+    renderDialog();
+    await screen.findByText(/Daemon offline/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /^retry$/i }));
+    const notes = await screen.findAllByText(/Kernel 6\.6\.51 does not support sched_ext/i);
+    expect(notes).toHaveLength(1);
+    expect((screen.getByDisplayValue('linux-default') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByDisplayValue('fifo') as HTMLInputElement).disabled).toBe(true);
   });
 });

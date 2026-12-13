@@ -19,8 +19,6 @@ import {
   Music,
   CornerLeftUp,
   Home,
-  Download,
-  Inbox,
   Search,
   RefreshCw,
   Check,
@@ -385,14 +383,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   // Quick shortcuts
   const shortcuts = useMemo(() => {
     if (!homePath) return [];
-    const isWin = homePath.includes('\\');
-    const sep = isWin ? '\\' : '/';
-    return [
-      { label: 'Home', icon: Home, path: homePath },
-      { label: 'Downloads', icon: Download, path: `${homePath}${sep}Downloads` },
-      { label: 'Documents', icon: FileText, path: `${homePath}${sep}Documents` },
-      { label: 'Inbox', icon: Inbox, path: `${homePath}${sep}bluetooth-inbox` },
-    ];
+    return [{ label: 'Home', icon: Home, path: homePath }];
   }, [homePath]);
 
   // Render appropriate file type icon
