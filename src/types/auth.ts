@@ -42,6 +42,8 @@ export interface DiscoveredDevice {
   url: string;
   status: 'online' | 'offline' | 'checking';
   uptime?: number;
+  hostname?: string;
+  nodeId?: string;
   lastSeen?: Date;
   error?: string;
 }

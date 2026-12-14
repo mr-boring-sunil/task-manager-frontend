@@ -126,7 +126,7 @@ export const DeviceDiscoveryPage: React.FC = () => {
               <div className="p-8 text-center space-y-3">
                 <RefreshCw className="w-6 h-6 animate-spin text-rose-500 mx-auto" />
                 <p className="text-xs font-mono text-slate-400">
-                  Probing mDNS hostnames (task-manager.local, raspberrypi.local) and port 5000...
+                  Scanning local network and probing Raspberry Pi hosts on port 5000...
                 </p>
               </div>
             ) : onlineDevices.length > 0 ? (
@@ -204,7 +204,7 @@ export const DeviceDiscoveryPage: React.FC = () => {
                     type="text"
                     value={manualHost}
                     onChange={(e) => setManualHost(e.target.value)}
-                    placeholder="e.g. 192.168.1.100 or task-manager.local"
+                    placeholder="e.g. 192.168.1.100 or task-manager2"
                     className="w-full pl-9 pr-3 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-rose-500 transition"
                   />
                 </div>

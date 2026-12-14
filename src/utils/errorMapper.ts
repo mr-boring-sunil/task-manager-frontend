@@ -11,7 +11,7 @@ export function mapBackendError(code: string | undefined, fallbackMessage?: stri
     case 'COMMAND_NOT_ALLOWED':
       return 'This command is not on the backend executable allowlist.';
     case 'PERMISSION_DENIED':
-      return 'Permission denied. This operation requires elevated Linux system privileges.';
+      return fallbackMessage || 'Permission denied. This operation requires elevated Linux system privileges.';
     case 'UNAUTHORIZED':
       return fallbackMessage || 'Authentication required. Please sign in with your Linux credentials.';
     case 'FORBIDDEN':
