@@ -385,6 +385,8 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
     setError(null);
 
     try {
+      const pendingArgument = newArg.trim();
+      const launchArguments = pendingArgument ? [...args, pendingArgument] : args;
       let run: ScriptRun;
       if (isScriptSelected) {
         if (!selectedScriptPath) {
@@ -395,7 +397,7 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
         run = await runService.createRun({
           filePath: selectedScriptPath,
           transferId: selectedTransferId || undefined,
-          arguments: args,
+          arguments: launchArguments,
           policy,
         });
       } else {
@@ -404,13 +406,17 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
           setIsLoading(false);
           return;
         }
+        if (selectedExec.id === 'sleep' && launchArguments.length === 0) {
+          setError('Sleep requires a duration. Enter a value such as 5 or 0.5s.');
+          return;
+        }
         const envObj: Record<string, string> = {};
         envPairs.forEach((p) => {
           if (p.key) envObj[p.key] = p.value;
         });
         run = await runService.createRun({
           executableId: selectedExec.id,
-          arguments: args,
+          arguments: launchArguments,
           policy,
           workingDirectory:
             selectedExec.supportsWorkingDirectory && workingDir.trim()
@@ -682,7 +688,7 @@ export const CreateProcessDialog: React.FC<CreateProcessDialogProps> = ({
                             handleAddArg();
                           }
                         }}
-                        placeholder="e.g. -m or --interval"
+                        placeholder={selectedExec?.id === 'sleep' ? 'Duration, e.g. 5 or 0.5s' : 'e.g. -m or --interval'}
                         disabled={isLoading}
                         className="flex-1 min-w-0 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                       />

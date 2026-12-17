@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   X,
   RefreshCw,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ScriptRunDetails, RunArtifact } from '../../types/runs';
 import { runService } from '../../services/runService';
+import { storageService } from '../../services/storageService';
 import { useRuns } from '../../context/RunsContext';
 import { useBluetooth } from '../../context/BluetoothContext';
 import { formatBytes } from '../../utils/formatBytes';
@@ -399,6 +401,19 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
                 </div>
               )}
 
+              {details.summary?.outputPublicationError && (
+                <p role="alert" className="text-xs text-amber-300">{details.summary.outputPublicationError}</p>
+              )}
+              {details.outputDir.includes('/Task Manager/Runs/') && (
+                <Link
+                  to={`/storage?path=${encodeURIComponent(details.outputDir)}`}
+                  onClick={onClose}
+                  className="text-xs text-indigo-300 hover:underline"
+                >
+                  Open results folder
+                </Link>
+              )}
+
               {details.artifacts.length === 0 ? (
                 <p className="text-[11px] font-mono text-slate-500">
                   No regular output files recorded in {details.outputDir}.
@@ -427,6 +442,16 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {details.outputDir.includes('/Task Manager/Runs/') && (
+                          <button
+                            type="button"
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]"
+                            onClick={() => storageService.downloadFile(art.filePath, art.filename)
+                              .catch((error: Error) => setTransferMsg({ type: 'err', text: error.message }))}
+                          >
+                            Download
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={sendingFile === art.filename || availableDevices.length === 0}

@@ -43,6 +43,7 @@ export interface SchedulerReadiness {
 }
 
 export interface RunSummary {
+  outputPublicationError?: string | null;
   policy: RunPolicyId;
   policyOrigin: 'kernel' | 'project-built';
   kernelVersion: string;

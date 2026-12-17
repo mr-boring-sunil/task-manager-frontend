@@ -106,13 +106,14 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   className = '',
   disabled = false,
 }) => {
-  const allowDelete = explicitAllowDelete !== undefined ? explicitAllowDelete : mode === 'manage';
-  const allowZip = explicitAllowZip !== undefined ? explicitAllowZip : mode === 'manage';
-
   // Navigation & Directory state
   const [currentPath, setCurrentPath] = useState<string>('');
   const [parentPath, setParentPath] = useState<string | null>(null);
   const [homePath, setHomePath] = useState<string>('');
+  const [sharedPaths, setSharedPaths] = useState<string[]>([]);
+  const sharedRoot = sharedPaths.find((root) => currentPath === root || currentPath.startsWith(`${root}/`));
+  const allowDelete = !sharedRoot && (explicitAllowDelete ?? mode === 'manage');
+  const allowZip = !sharedRoot && (explicitAllowZip ?? mode === 'manage');
   const [items, setItems] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [dirError, setDirError] = useState<string | null>(null);
@@ -153,6 +154,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         setCurrentPath(data.currentPath);
         setParentPath(data.parentPath);
         setHomePath(data.homePath);
+        setSharedPaths(data.sharedPaths ?? []);
         setItems(data.items);
         setSearchQuery('');
         setManualPathInput(data.currentPath);
@@ -377,14 +379,18 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       }
       crumbs.push({ name: p, fullPath: acc });
     }
-    return crumbs;
-  }, [currentPath]);
+    const scopedRoot = sharedRoot || homePath;
+    return crumbs.filter(({ fullPath }) => fullPath !== scopedRoot && !scopedRoot.startsWith(`${fullPath}/`));
+  }, [currentPath, sharedRoot, homePath]);
 
   // Quick shortcuts
   const shortcuts = useMemo(() => {
     if (!homePath) return [];
-    return [{ label: 'Home', icon: Home, path: homePath }];
-  }, [homePath]);
+    return [
+      { label: 'Home', icon: Home, path: homePath },
+      ...sharedPaths.map((path) => ({ label: path, icon: HardDrive, path })),
+    ];
+  }, [homePath, sharedPaths]);
 
   // Render appropriate file type icon
   const renderFileIcon = (item: FileItem, sizeClass = 'w-4 h-4') => {
@@ -501,6 +507,18 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="absolute right-0 top-full mt-1 w-44 rounded-xl bg-slate-900 border border-slate-700 shadow-xl shadow-black/80 py-1.5 z-40 font-mono text-xs animate-in fade-in zoom-in-95 duration-100"
           >
+            {mode === 'manage' && item.type === 'file' && (
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                onClick={() => {
+                  setActiveMenuPath(null);
+                  storageService.downloadFile(item.path, item.name).catch((error: Error) => setDirError(error.message));
+                }}
+              >
+                Download
+              </button>
+            )}
             {/* Extract / Unzip: ONLY for already zipped files */}
             {allowZip && isItemZip && (
               <button
@@ -662,10 +680,10 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             <HardDrive className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <button
               type="button"
-              onClick={() => loadDirectory('/')}
+              onClick={() => loadDirectory(sharedRoot || homePath || undefined)}
               className="text-slate-400 hover:text-slate-200 transition shrink-0"
             >
-              /
+              {sharedRoot || homePath || '/'}
             </button>
             {breadcrumbs.map((crumb, idx) => (
               <React.Fragment key={crumb.fullPath}>

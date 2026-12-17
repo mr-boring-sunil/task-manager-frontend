@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { HardDrive, RefreshCw } from 'lucide-react';
 import { PageContainer } from '../components/layout/PageContainer';
 import { LoadingState } from '../components/common/LoadingState';
@@ -11,6 +12,7 @@ import { FileExplorer } from '../components/explorer/FileExplorer';
 import { useAuth } from '../context/AuthContext';
 
 export const StoragePage: React.FC = () => {
+  const initialPath = new URLSearchParams(useLocation().search).get('path') || undefined;
   const { hasPermission } = useAuth();
   const canDelete = hasPermission('storage.delete');
   const canWrite = hasPermission('storage.write');
@@ -158,6 +160,7 @@ export const StoragePage: React.FC = () => {
           {/* Centralized Modern File Explorer */}
           <div className="space-y-2">
             <FileExplorer
+              initialPath={initialPath}
               mode="manage"
               allowDelete={canDelete}
               allowZip={canWrite}

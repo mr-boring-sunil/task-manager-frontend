@@ -35,6 +35,7 @@ const READY_STATUS = {
   executables: [
     { id: 'python3', label: 'python3', path: '/usr/bin/python3', supportsWorkingDirectory: true, supportsEnv: true },
     { id: 'bash', label: 'bash', path: '/bin/bash', supportsWorkingDirectory: true, supportsEnv: true },
+    { id: 'sleep', label: 'sleep', path: '/usr/bin/sleep', supportsWorkingDirectory: true, supportsEnv: true },
   ],
   policies: [
     { id: 'linux-default' as const, label: 'Linux Default', origin: 'kernel' as const, originLabel: 'Kernel', description: 'Normal fair scheduler', available: true, unavailableReason: null },
@@ -152,6 +153,22 @@ describe('CreateProcessDialog (Unified Panel)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
     await screen.findByText('Supervisor unavailable');
     expect(screen.queryByText('Run Launched')).not.toBeInTheDocument();
+  });
+
+  it('passes a typed duration to FIFO without requiring Add', async () => {
+    vi.mocked(runService.createRun).mockResolvedValue(mockRunResult);
+    renderDialog();
+    await screen.findByRole('option', { name: /sleep/i });
+    fireEvent.change(screen.getByLabelText('Run'), { target: { value: 'exec:sleep' } });
+    fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
+    await screen.findByText(/sleep requires a duration/i);
+    expect(runService.createRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByDisplayValue('fifo'));
+    fireEvent.change(screen.getByPlaceholderText('Duration, e.g. 5 or 0.5s'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /^launch$/i }));
+    await waitFor(() => expect(runService.createRun).toHaveBeenCalledWith(
+      expect.objectContaining({ executableId: 'sleep', policy: 'fifo', arguments: ['5'] })
+    ));
   });
 
   it('resets state cleanly on re-open', async () => {

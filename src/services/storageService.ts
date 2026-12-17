@@ -8,6 +8,15 @@ import { apiClient } from './apiClient';
 import { BrowseFilesResult, DeleteFileResult, ZipFileResult, UnzipFileResult } from '../types/storage';
 
 export class StorageService {
+  async downloadFile(path: string, filename: string): Promise<void> {
+    const blob = await apiClient.download(`/api/v1/storage/files/download?path=${encodeURIComponent(path)}`);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   /**
    * Browse files and directories on Raspberry Pi
    * @param dirPath Optional directory path to inspect (defaults to homedir)

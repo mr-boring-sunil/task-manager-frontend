@@ -157,6 +157,18 @@ export class ApiClient {
     return match ? decodeURIComponent(match[1]) : null;
   }
 
+  public async download(path: string): Promise<Blob> {
+    const response = await fetch(this.buildUrl(path), {
+      headers: this.getHeaders(),
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(payload?.message || `Download failed (HTTP ${response.status})`);
+    }
+    return response.blob();
+  }
+
   public async request<T = any>(
     path: string,
     options: RequestInit = {},

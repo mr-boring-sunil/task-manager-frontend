@@ -16,6 +16,7 @@ export interface BrowseFilesResult {
   currentPath: string;
   parentPath: string | null;
   homePath: string;
+  sharedPaths?: string[];
   items: FileItem[];
   count: number;
 }
