@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
 import { OverviewPage } from '../pages/OverviewPage';
+import { HistoryPage } from '../pages/HistoryPage';
 import { ProcessesPage } from '../pages/ProcessesPage';
 import { PerformancePage } from '../pages/PerformancePage';
 import { StoragePage } from '../pages/StoragePage';
@@ -35,6 +36,10 @@ export const router = createBrowserRouter([
       {
         path: 'processes',
         element: <ProcessesPage />,
+      },
+      {
+        path: 'history',
+        element: <HistoryPage />,
       },
       {
         path: 'performance',

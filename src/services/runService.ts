@@ -23,6 +23,17 @@ export const runService = {
     return res.data?.runs ?? [];
   },
 
+  async listActiveRuns(): Promise<ScriptRun[]> {
+    const res = await apiClient.get<{ runs: ScriptRun[] }>('/api/v1/runs', { active: 'true' });
+    return res.data.runs;
+  },
+
+  async listHistory(state?: string, cursor?: string) {
+    const query = { ...(state ? { state } : {}), ...(cursor ? { cursor } : {}) };
+    const res = await apiClient.get<{ runs: ScriptRun[]; nextCursor: string | null }>('/api/v1/runs/history', query);
+    return res.data;
+  },
+
   async getRunDetails(runId: string): Promise<ScriptRunDetails> {
     const res = await apiClient.get<ScriptRunDetails>(`/api/v1/runs/${encodeURIComponent(runId)}`);
     return res.data;

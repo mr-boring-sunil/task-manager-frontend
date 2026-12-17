@@ -5,6 +5,7 @@
  * run notifications, and Bluetooth OBEX file transfers.
  */
 
+import { Link } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import {
   Activity,
@@ -263,12 +264,16 @@ export const ActivityPanel: React.FC = () => {
           </div>
         </div>
 
+        {activeTab === 'runs' && (
+          <Link to="/history" className="px-3 py-2 text-xs text-indigo-300 hover:underline">View history</Link>
+        )}
+
         {/* Body */}
         <div className="p-3 overflow-y-auto space-y-2 flex-1 text-xs font-mono">
           {activeTab === 'runs' ? (
             runs.length === 0 ? (
               <div className="py-6 text-center text-slate-500 text-[11px]">
-                No script runs recorded yet. Use &ldquo;Run this file&rdquo; on a received Bluetooth script to launch one.
+                No runs in this session.
               </div>
             ) : (
               runs.map((run) => {

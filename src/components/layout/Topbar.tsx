@@ -20,6 +20,7 @@ const PAGE_META: Record<string, PageMeta> = {
     title: 'System Overview',
     subtitle: 'Real-time Raspberry Pi hardware telemetry and health',
   },
+  '/history': { title: 'History', subtitle: 'Your executable and script runs' },
   '/processes': {
     title: 'Linux Process Manager',
     subtitle: 'Inspect, filter, schedule, and safely control host processes',

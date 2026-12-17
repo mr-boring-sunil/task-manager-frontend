@@ -23,7 +23,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { baseUrl, isOnline, health } = useBackend();
-  const { selectedDevice, clearDevice } = useAuth();
+  const { selectedDevice, clearDevice, hasPermission } = useAuth();
 
   const handleSwitchDevice = () => {
     clearDevice();
@@ -33,6 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navItems = [
     { to: '/', label: 'Overview', icon: LayoutDashboard },
     { to: '/processes', label: 'Processes', icon: Cpu },
+    ...(hasPermission('process.read') ? [{ to: '/history', label: 'History', icon: Activity }] : []),
     { to: '/performance', label: 'Performance', icon: Activity },
     { to: '/storage', label: 'Storage', icon: HardDrive },
     { to: '/network', label: 'Network', icon: Network },

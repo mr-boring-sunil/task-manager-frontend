@@ -62,7 +62,6 @@ export const RunsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(false);
 
   const prevStatesRef = useRef<Map<string, string>>(new Map());
-  const readyForStreamRef = useRef<boolean>(false);
   const prevConnRef = useRef<string>('disconnected');
 
   const notifyTerminalIfNeeded = useCallback((run: ScriptRun) => {
@@ -97,37 +96,45 @@ export const RunsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const mergeRunList = useCallback(
-    (incoming: ScriptRun[]) => {
-      incoming.forEach(notifyTerminalIfNeeded);
-      setRuns(incoming);
-    },
-    [notifyTerminalIfNeeded]
-  );
+  const sessionStarted = useRef(Date.now());
+  const activity = useRef(new Map<string, ScriptRun>());
+  const session = useRef(0);
 
-  const upsertSingleRun = useCallback(
-    (run: ScriptRun) => {
+  const mergeRunList = useCallback((incoming: ScriptRun[], local = false) => {
+    for (const run of incoming) {
+      const previous = activity.current.get(run.id);
+      const finished = TERMINAL_STATES.has(run.state);
+      if (previous && (previous.updatedAt > run.updatedAt ||
+          (TERMINAL_STATES.has(previous.state) && !finished))) continue;
+      if (!previous && finished && !local &&
+          (!run.endedAt || Date.parse(run.endedAt) < sessionStarted.current)) continue;
+      activity.current.set(run.id, run);
       notifyTerminalIfNeeded(run);
-      setRuns((prev) => {
-        const idx = prev.findIndex((r) => r.id === run.id);
-        if (idx === -1) return [run, ...prev];
-        const next = [...prev];
-        next[idx] = run;
-        return next;
-      });
-    },
-    [notifyTerminalIfNeeded]
-  );
+    }
+    setRuns([...activity.current.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  }, [notifyTerminalIfNeeded]);
+
+  const upsertSingleRun = useCallback((run: ScriptRun) => mergeRunList([run], true), [mergeRunList]);
 
   const fetchRuns = useCallback(async () => {
     if (!isAuthenticated) return;
+    const generation = session.current;
     setLoading(true);
     try {
-      const list = await runService.listRuns();
-      mergeRunList(list);
-    } catch (_) {
+      const live = await runService.listActiveRuns();
+      if (generation !== session.current) return;
+      const activeIds = new Set(live.map(run => run.id));
+      const missing = [...activity.current.values()].filter(run =>
+        !TERMINAL_STATES.has(run.state) && !activeIds.has(run.id));
+      mergeRunList(live);
+      const resolved = await Promise.allSettled(missing.map(run => runService.getRunDetails(run.id)));
+      if (generation === session.current) {
+        mergeRunList(resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
+      }
+    } catch {
+      // Keep the last known activity until the stream or next reconciliation succeeds.
     } finally {
-      setLoading(false);
+      if (generation === session.current) setLoading(false);
     }
   }, [isAuthenticated, mergeRunList]);
 
@@ -144,21 +151,19 @@ export const RunsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!isAuthenticated) {
+      session.current++;
+      activity.current.clear();
+      sessionStarted.current = Date.now();
       setRuns([]);
       setSchedulerStatus(null);
       setSelectedRunId(null);
       setNotifications([]);
       prevStatesRef.current.clear();
-      readyForStreamRef.current = false;
       prevConnRef.current = 'disconnected';
       return;
     }
 
-    // Fetch current state before applying live SSE updates
-    readyForStreamRef.current = false;
-    fetchRuns().finally(() => {
-      readyForStreamRef.current = true;
-    });
+    void fetchRuns();
     fetchSchedulerStatus();
 
     const subId = `runs-ctx-${Date.now()}`;
@@ -170,23 +175,16 @@ export const RunsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const prevConn = prevConnRef.current;
           prevConnRef.current = state;
           // On reconnect (error/disconnected -> connected), fetch current state before resuming live updates
-          if (state === 'connected' && prevConn !== 'connected') {
-            readyForStreamRef.current = false;
-            fetchRuns().finally(() => {
-              readyForStreamRef.current = true;
-            });
-          }
+          if (state === 'connected' && prevConn !== 'connected') void fetchRuns();
         },
         onData: (payload) => {
-          if (!readyForStreamRef.current) return;
           if (payload && Array.isArray(payload.runs)) {
             mergeRunList(payload.runs);
           }
         },
         onEvent: (_evtName, payload) => {
-          if (!readyForStreamRef.current) return;
           if (payload && payload.run) {
-            upsertSingleRun(payload.run);
+            mergeRunList([payload.run]);
           }
         },
       },

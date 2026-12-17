@@ -385,7 +385,7 @@ describe('Unified Launch Panel & Runs Workflow', () => {
       retryTransfer: vi.fn(),
     } as any);
 
-    render(<ActivityPanel />);
+    render(<MemoryRouter><ActivityPanel /></MemoryRouter>);
     expect(screen.getByText('Runs')).toBeInTheDocument();
     expect(screen.getByText('Bluetooth')).toBeInTheDocument();
     expect(screen.getByText('worker.sh')).toBeInTheDocument();
