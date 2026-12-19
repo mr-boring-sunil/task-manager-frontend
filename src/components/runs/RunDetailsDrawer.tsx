@@ -142,6 +142,10 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
   const isActive = details ? ['Starting', 'Running'].includes(details.state) : false;
   const summary = details?.summary;
 
+  const resultsDirectory = details?.resultsDirectory === undefined
+    ? (details?.outputDir.includes('/Task Manager/Runs/') ? details.outputDir : null)
+    : details.resultsDirectory;
+
   return (
     <div className="fixed inset-y-0 right-0 z-[9995] w-full max-w-xl bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
       {/* Header */}
@@ -404,9 +408,9 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
               {details.summary?.outputPublicationError && (
                 <p role="alert" className="text-xs text-amber-300">{details.summary.outputPublicationError}</p>
               )}
-              {details.outputDir.includes('/Task Manager/Runs/') && (
+              {resultsDirectory && (
                 <Link
-                  to={`/storage?path=${encodeURIComponent(details.outputDir)}`}
+                  to={`/storage?path=${encodeURIComponent(resultsDirectory)}`}
                   onClick={onClose}
                   className="text-xs text-indigo-300 hover:underline"
                 >
@@ -416,7 +420,9 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
 
               {details.artifacts.length === 0 ? (
                 <p className="text-[11px] font-mono text-slate-500">
-                  No regular output files recorded in {details.outputDir}.
+                   {details.summary?.outputPublicationEmpty
+                    ? 'No output files were produced.'
+                    : 'No output files are currently available.'}
                 </p>
               ) : (
                 <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
@@ -442,7 +448,7 @@ export const RunDetailsDrawer: React.FC<RunDetailsDrawerProps> = ({ runId, onClo
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {details.outputDir.includes('/Task Manager/Runs/') && (
+                        {resultsDirectory && (
                           <button
                             type="button"
                             className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]"

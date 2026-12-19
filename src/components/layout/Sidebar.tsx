@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Cpu,
   Activity,
+  History,
   HardDrive,
   Network,
   Bluetooth,
@@ -33,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navItems = [
     { to: '/', label: 'Overview', icon: LayoutDashboard },
     { to: '/processes', label: 'Processes', icon: Cpu },
-    ...(hasPermission('process.read') ? [{ to: '/history', label: 'History', icon: Activity }] : []),
+    ...(hasPermission('process.read') ? [{ to: '/history', label: 'History', icon: History }] : []),
     { to: '/performance', label: 'Performance', icon: Activity },
     { to: '/storage', label: 'Storage', icon: HardDrive },
     { to: '/network', label: 'Network', icon: Network },

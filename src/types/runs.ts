@@ -43,6 +43,7 @@ export interface SchedulerReadiness {
 }
 
 export interface RunSummary {
+  outputPublicationEmpty?: boolean;
   outputPublicationError?: string | null;
   policy: RunPolicyId;
   policyOrigin: 'kernel' | 'project-built';
@@ -118,6 +119,7 @@ export interface ScriptRun {
 }
 
 export interface ScriptRunDetails extends ScriptRun {
+  resultsDirectory?: string | null;
   timeline: RunTimelineEvent[];
   artifacts: RunArtifact[];
 }

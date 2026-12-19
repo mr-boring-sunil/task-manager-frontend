@@ -21,8 +21,6 @@ import {
 import { runService } from '../services/runService';
 import { streamManager } from '../services/streamService';
 import { useAuth } from './AuthContext';
-import { ActivityPanel } from '../components/runs/ActivityPanel';
-import { RunDetailsDrawer } from '../components/runs/RunDetailsDrawer';
 
 export interface RunNotification {
   id: string;
@@ -244,13 +242,6 @@ export const RunsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
-      {isAuthenticated && <ActivityPanel />}
-      {isAuthenticated && selectedRunId && (
-        <RunDetailsDrawer
-          runId={selectedRunId}
-          onClose={closeRunDetails}
-        />
-      )}
     </RunsContext.Provider>
   );
 };

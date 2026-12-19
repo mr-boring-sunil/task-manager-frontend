@@ -386,6 +386,7 @@ describe('Unified Launch Panel & Runs Workflow', () => {
     } as any);
 
     render(<MemoryRouter><ActivityPanel /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'View history' })).toHaveAttribute('href', '/history');
     expect(screen.getByText('Runs')).toBeInTheDocument();
     expect(screen.getByText('Bluetooth')).toBeInTheDocument();
     expect(screen.getByText('worker.sh')).toBeInTheDocument();
@@ -396,7 +397,7 @@ describe('Unified Launch Panel & Runs Workflow', () => {
     expect(openRunDetails).toHaveBeenCalledWith('run_idle_1');
   });
 
-  it('RunDetailsDrawer shows unavailable timeline label, dropped events, Bluetooth send, and gated delete', async () => {
+  it.each(['/tmp/out', '/home/pi/Task Manager/Runs/run_done_1'])('renders Run Details for output folder %s', async (outputDir) => {
     vi.mocked(useRuns).mockReturnValue({
       stopRun: vi.fn(),
       fetchRuns: vi.fn(),
@@ -414,7 +415,7 @@ describe('Unified Launch Panel & Runs Workflow', () => {
       sourceFilename: 'netmon.py',
       sourcePath: '/home/pi/bluetooth-inbox/netmon.py',
       stagedPath: '/tmp/netmon.py',
-      outputDir: '/tmp/out',
+      outputDir,
       interpreter: '/usr/bin/python3',
       arguments: [],
       policy: 'linux-default',
@@ -463,7 +464,8 @@ describe('Unified Launch Panel & Runs Workflow', () => {
       updatedAt: '2026-12-13T12:00:01.000Z',
     });
 
-    render(<RunDetailsDrawer runId="run_done_1" onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<MemoryRouter><RunDetailsDrawer runId="run_done_1" onClose={onClose} /></MemoryRouter>);
 
     await screen.findByText('Scheduling timeline unavailable');
     expect(screen.getByText('2 dropped events')).toBeInTheDocument();
@@ -471,5 +473,13 @@ describe('Unified Launch Panel & Runs Workflow', () => {
 
     const deleteBtn = screen.getByRole('button', { name: /delete/i }) as HTMLButtonElement;
     expect(deleteBtn.disabled).toBe(true);
+    const resultsLink = screen.queryByRole('link', { name: 'Open results folder' });
+    if (outputDir.startsWith('/home/')) {
+      expect(resultsLink).toHaveAttribute('href', `/storage?path=${encodeURIComponent(outputDir)}`);
+      fireEvent.click(screen.getByRole('link', { name: 'Open results folder' }));
+      expect(onClose).toHaveBeenCalledOnce();
+    } else {
+      expect(resultsLink).not.toBeInTheDocument();
+    }
   });
 });

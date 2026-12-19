@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Topbar } from '../components/layout/Topbar';
+import { ActivityPanel } from '../components/runs/ActivityPanel';
+import { RunDetailsDrawer } from '../components/runs/RunDetailsDrawer';
+import { useRuns } from '../context/RunsContext';
 
 export const AppLayout: React.FC = () => {
+  const { selectedRunId, closeRunDetails } = useRuns();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -21,6 +25,8 @@ export const AppLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+      <ActivityPanel />
+      {selectedRunId && <RunDetailsDrawer runId={selectedRunId} onClose={closeRunDetails} />}
     </div>
   );
 };
